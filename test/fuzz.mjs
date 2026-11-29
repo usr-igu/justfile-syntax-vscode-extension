@@ -2,12 +2,10 @@
 //   node test/fuzz.mjs <corpus-dir> [iterations]
 // Feeds every prefix of every corpus file, random single-byte mutations, and random
 // byte soup (incl. CRLF, tabs, emoji, lone surrogates) through the wasm module.
-import fs from 'node:fs';
-import path from 'node:path';
-import { loadEngine } from './engine-node.mjs';
+import { layout, loadEngine, readCorpus } from './engine-node.mjs';
 
-const here = path.dirname(new URL(import.meta.url).pathname);
-const engine = loadEngine(path.join(here, '..', 'extension', 'just.wasm'));
+const engine = loadEngine();
+const { ENT, REF, FOLD, NONE } = layout;
 const [corpus, iterArg] = process.argv.slice(2);
 const iterations = Number(iterArg ?? 20000);
 
@@ -26,7 +24,7 @@ function check(text, label) {
   catch (e) { console.error('TRAP', label, JSON.stringify(text.slice(0, 200)), e.message); engine.reset(); process.exitCode = 1; return; }
   const lines = text.split('\n');
   const fail = (what) => { console.error('BAD', label, what, JSON.stringify(text.slice(0, 300))); process.exitCode = 1; };
-  if (r.header[14] !== lines.length) fail(`line count ${r.header[14]}`);
+  if (r.lineCount !== lines.length) fail(`line count ${r.lineCount}`);
   const lineLen = (l) => (lines[l] ?? '').length;
   let line = 0, col = 0;
   for (let i = 0; i < r.semantic.length; i += 5) {
@@ -40,32 +38,32 @@ function check(text, label) {
     if (d.endLine < d.line || (d.endLine === d.line && d.endCol < d.col)) return fail('inverted diag');
     if (!d.message) return fail('empty diag message');
   }
-  for (let i = 0; i < r.refs.length; i += 6) {
+  for (let i = 0; i < r.refs.length; i += REF) {
     if (r.refs[i] >= lines.length || r.refs[i + 2] > lineLen(r.refs[i]) || r.refs[i + 2] <= r.refs[i + 1]) return fail('ref range');
-    if (i && (r.refs[i] < r.refs[i - 6] || (r.refs[i] === r.refs[i - 6] && r.refs[i + 1] < r.refs[i - 5]))) return fail('refs unsorted');
+    if (i && (r.refs[i] < r.refs[i - REF] || (r.refs[i] === r.refs[i - REF] && r.refs[i + 1] < r.refs[i - REF + 1]))) return fail('refs unsorted');
   }
   const before = (l1, c1, l2, c2) => l1 < l2 || (l1 === l2 && c1 <= c2);
-  const nEnts = r.ents.length / 20;
-  for (let i = 0; i < r.ents.length; i += 20) {
-    const e = r.ents.subarray(i, i + 20);
+  const nEnts = r.ents.length / ENT;
+  for (let i = 0; i < r.ents.length; i += ENT) {
+    const e = r.ents.subarray(i, i + ENT);
     const pos = (l, c) => l < lines.length && c <= lineLen(l);
     if (!pos(e[3], e[4]) || !pos(e[3], e[5]) || e[5] < e[4]) return fail('entity name range ' + Array.from(e.subarray(0, 6)));
     if (!pos(e[6], e[7]) || !pos(e[8], e[9]) || !before(e[6], e[7], e[8], e[9])) return fail('entity range');
     // VS Code's DocumentSymbol requires the name inside the full range
     if (!before(e[6], e[7], e[3], e[4]) || !before(e[3], e[5], e[8], e[9])) return fail('entity name outside range ' + Array.from(e.subarray(0, 10)));
     if (!pos(e[10], e[11]) || !pos(e[12], e[13]) || !before(e[10], e[11], e[12], e[13])) return fail('entity detail range');
-    if (e[14] !== 0xffffffff && (!pos(e[14], e[15]) || !pos(e[16], e[17]) || !before(e[14], e[15], e[16], e[17]))) return fail('entity doc range');
-    if (e[2] !== 0xffffffff && e[2] >= nEnts) return fail('entity parent');
-    if (e[18] !== 0xffffffff && e[18] + e[19] > nEnts) return fail('entity children');
+    if (e[14] !== NONE && (!pos(e[14], e[15]) || !pos(e[16], e[17]) || !before(e[14], e[15], e[16], e[17]))) return fail('entity doc range');
+    if (e[2] !== NONE && e[2] >= nEnts) return fail('entity parent');
+    if (e[18] !== NONE && e[18] + e[19] > nEnts) return fail('entity children');
   }
-  for (let i = 0; i < r.refs.length; i += 6) {
-    if (r.refs[i + 3] !== 0xffffffff && r.refs[i + 3] >= nEnts) return fail('ref target');
+  for (let i = 0; i < r.refs.length; i += REF) {
+    if (r.refs[i + 3] !== NONE && r.refs[i + 3] >= nEnts) return fail('ref target');
   }
-  for (let i = 0; i < r.folds.length; i += 3) if (r.folds[i] >= r.folds[i + 1] || r.folds[i + 1] >= lines.length) return fail('fold');
+  for (let i = 0; i < r.folds.length; i += FOLD) if (r.folds[i] >= r.folds[i + 1] || r.folds[i + 1] >= lines.length) return fail('fold');
   checked++;
 }
 
-const files = corpus ? fs.readdirSync(corpus).filter((f) => f.endsWith('.just')).map((f) => fs.readFileSync(path.join(corpus, f), 'utf8')) : [];
+const files = readCorpus(corpus).map((c) => c.text);
 const t0 = performance.now();
 for (const text of files) {
   for (let n = 0; n <= text.length; n++) check(text.slice(0, n), 'prefix');
@@ -95,8 +93,8 @@ for (const s of ['x := ' + '('.repeat(100000), 'x := ' + '['.repeat(5000) + ']'.
 // Big input: memory must be reused, not grow across identical calls.
 const big = files.join('\n').repeat(3);
 check(big, 'big');
-const p1 = engine.analyze(big).pages;
+const p1 = engine.analyze(big).memoryPages;
 for (let i = 0; i < 20; i++) engine.analyze(big);
-const p2 = engine.analyze(big).pages;
+const p2 = engine.analyze(big).memoryPages;
 if (p2 !== p1) { console.error('memory grew across identical calls', p1, '->', p2); process.exitCode = 1; }
 console.log(`checked ${checked} inputs in ${((performance.now() - t0) / 1000).toFixed(1)}s; big input ${big.length} chars, ${p2} wasm pages${process.exitCode ? ' — FAILURES' : ' — ok'}`);

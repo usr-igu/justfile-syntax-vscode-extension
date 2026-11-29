@@ -8,10 +8,8 @@ package jcore
 // block pool once they are no longer reached). Positions are global across the chain,
 // so arena_pos / arena_pop_to / Temp work across block boundaries.
 //
-// Blocks come from the platform:
-//   * wasm32: fresh pages from memory.grow, recycled through a free list (wasm memory
-//     can never shrink, so released blocks are kept for reuse instead).
-//   * native (tests, benchmarks): the runtime heap.
+// Blocks come from the platform: block_reserve / block_release in arena_wasm.odin
+// (memory.grow plus a free list) and arena_native.odin (the runtime heap).
 
 import "base:intrinsics"
 
@@ -252,8 +250,3 @@ list_flatten :: proc "contextless" (arena: ^Arena, l: List($T)) -> []T {
 	}
 	return out
 }
-
-// ---------------------------------------------------------------------------
-// Block source.
-
-// Block sources live in arena_wasm.odin and arena_native.odin.

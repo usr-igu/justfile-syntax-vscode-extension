@@ -418,7 +418,7 @@
           "name": "keyword.operator.assignment.just"
         },
         {
-          "match": "\\b(invocation_directory_native|config_local_directory|invocation_dir_native|data_local_directory|encode_uri_component|executable_directory|invocation_directory|env_var_or_default|justfile_directory|trim_start_matches|runtime_directory|without_extension|config_directory|module_directory|parent_directory|source_directory|trim_end_matches|trim_start_match|config_local_dir|cache_directory|just_executable|shoutykebabcase|shoutysnakecase|data_directory|home_directory|lowercamelcase|semver_matches|trim_end_match|uppercamelcase|data_local_dir|executable_dir|invocation_dir|absolute_path|is_dependency|replace_regex|canonicalize|datetime_utc|just_version|justfile_dir|blake3_file|module_file|module_path|path_exists|recipe_name|sha256_file|source_file|runtime_dir|capitalize|trim_start|config_dir|module_dir|parent_dir|source_dir|extension|file_name|file_stem|join_list|kebabcase|lowercase|os_family|snakecase|titlecase|uppercase|cache_dir|datetime|just_pid|justfile|num_cpus|num_jobs|trim_end|data_dir|home_dir|env_var|prepend|replace|require|append|blake3|choose|sha256|clean|error|quote|shell|split|style|which|arch|bool|join|read|show|trim|uuid|env|len|os)(?=\\s*\\()",
+          "match": "\\b(invocation_directory_native|config_local_directory|invocation_dir_native|data_local_directory|encode_uri_component|executable_directory|invocation_directory|env_var_or_default|justfile_directory|trim_start_matches|runtime_directory|without_extension|config_directory|config_local_dir|module_directory|parent_directory|source_directory|trim_end_matches|trim_start_match|cache_directory|just_executable|shoutykebabcase|shoutysnakecase|data_directory|data_local_dir|executable_dir|home_directory|invocation_dir|lowercamelcase|semver_matches|trim_end_match|uppercamelcase|absolute_path|is_dependency|replace_regex|canonicalize|datetime_utc|just_version|justfile_dir|blake3_file|module_file|module_path|path_exists|recipe_name|runtime_dir|sha256_file|source_file|capitalize|config_dir|module_dir|parent_dir|source_dir|trim_start|cache_dir|extension|file_name|file_stem|join_list|kebabcase|lowercase|os_family|snakecase|titlecase|uppercase|data_dir|datetime|home_dir|just_pid|justfile|num_cpus|num_jobs|trim_end|env_var|prepend|replace|require|append|blake3|choose|sha256|clean|error|quote|shell|split|style|which|arch|bool|join|read|show|trim|uuid|env|len|os)(?=\\s*\\()",
           "name": "support.function.builtin.just"
         },
         {
@@ -426,7 +426,7 @@
           "name": "entity.name.function.just"
         },
         {
-          "match": "\\b(STRIKETHROUGH|PATH_VAR_SEP|BG_MAGENTA|UNDERLINE|BG_YELLOW|HEXLOWER|HEXUPPER|PATH_SEP|BG_BLACK|BG_GREEN|BG_WHITE|MAGENTA|BG_BLUE|BG_CYAN|NORMAL|ITALIC|INVERT|YELLOW|BG_RED|CLEAR|BLACK|GREEN|WHITE|BOLD|HIDE|BLUE|CYAN|HEX|RED)\\b",
+          "match": "\\b(STRIKETHROUGH|PATH_VAR_SEP|BG_MAGENTA|BG_YELLOW|UNDERLINE|BG_BLACK|BG_GREEN|BG_WHITE|HEXLOWER|HEXUPPER|PATH_SEP|BG_BLUE|BG_CYAN|MAGENTA|BG_RED|INVERT|ITALIC|NORMAL|YELLOW|BLACK|CLEAR|GREEN|WHITE|BLUE|BOLD|CYAN|HIDE|HEX|RED)\\b",
           "name": "support.constant.just"
         },
         {

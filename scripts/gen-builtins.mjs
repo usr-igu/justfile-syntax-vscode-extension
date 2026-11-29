@@ -21,7 +21,15 @@ const ARITY = { Nullary: [0, 0], ValueNullary: [0, 0], Unary: [1, 1], ValueUnary
 const functions = [...strip(read('src/function.rs')).matchAll(/^\s+"([a-z_0-9]+)" => (\w+)\(/gm)].map((m) => {
   if (!ARITY[m[2]]) throw new Error('unknown function kind ' + m[2]);
   return { name: m[1], min: ARITY[m[2]][0], max: ARITY[m[2]][1] };
-}).sort(byName);
+});
+// just also accepts `foo_dir` for `foo_directory` and `foo_dir_native` for
+// `foo_directory_native`; the aliases become entries of their own so that every
+// consumer does a plain lookup.
+for (const f of [...functions]) {
+  const m = f.name.match(/^(.*)_directory(_native)?$/);
+  if (m) functions.push({ ...f, name: m[1] + '_dir' + (m[2] ?? ''), aliasOf: f.name });
+}
+functions.sort(byName);
 
 // --- settings --------------------------------------------------------------
 const parser = strip(read('src/parser.rs'));
@@ -46,7 +54,6 @@ const attrNames = [...attrEnum.matchAll(/^  ([A-Z]\w*)/gm)].map((m) => m[1]);
 const section = (fn) => attr.slice(attr.indexOf('fn ' + fn), attr.indexOf('\n  }\n', attr.indexOf('fn ' + fn)));
 const variants = (src) => new Set([...src.matchAll(/Self::(\w+)/g)].map((m) => m[1]));
 const range = {};
-for (const arm of section('argument_range').split('=>').slice(0, -1).map((_, i, all) => all[i])) void arm;
 const ar = section('argument_range');
 for (const m of ar.matchAll(/((?:\|?\s*Self::\w+\s*)+)=>\s*(\d+)\.\.=(\d+|usize::MAX)/g)) {
   for (const v of variants(m[1])) range[v] = [Number(m[2]), m[3] === 'usize::MAX' ? null : Number(m[3])];
@@ -104,7 +111,7 @@ const constDoc = (c) => {
 };
 
 const missing = [
-  ...functions.filter((f) => !fdocs[f.name]).map((f) => 'function ' + f.name),
+  ...functions.filter((f) => !f.aliasOf && !fdocs[f.name]).map((f) => 'function ' + f.name),
   ...settings.filter((s) => !sdocs[s.name]).map((s) => 'setting ' + s.name),
   ...attributes.filter((a) => !adocs[a.name]).map((a) => 'attribute ' + a.name),
 ];
@@ -155,10 +162,27 @@ fs.writeFileSync(path.join(root, 'core', 'tables.odin'), odin);
 const json = {
   generatedFrom: 'just ' + version + ' (src/*.rs and README.md), by scripts/gen-builtins.mjs',
   version,
-  functions: functions.map((f) => ({ ...f, signature: fdocs[f.name]?.signature ?? f.name + '()', doc: fdocs[f.name]?.doc ?? '' })),
+  functions: functions.map((f) => {
+    const d = fdocs[f.aliasOf ?? f.name];
+    const signature = d ? f.name + d.signature.slice(d.signature.indexOf('(')) : f.name + '()';
+    return { ...f, signature, doc: (f.aliasOf ? 'Alias for `' + f.aliasOf + '`. ' : '') + (d?.doc ?? '') };
+  }),
   settings: settings.map((s) => ({ ...s, type: sdocs[s.name]?.type ?? '', default: sdocs[s.name]?.default ?? '', doc: sdocs[s.name]?.doc ?? '' })),
   attributes: attributes.map((a) => ({ name: a.name, min: a.min, max: a.max, forms: adocs[a.name] ?? [] })),
   constants: constants.map((c) => ({ name: c.name, doc: constDoc(c), since: c.since })),
 };
 fs.writeFileSync(path.join(root, 'extension', 'builtins.json'), JSON.stringify(json, null, 1) + '\n');
 console.log(`generated ${functions.length} functions, ${settings.length} settings, ${attributes.length} attributes, ${constants.length} constants (just ${version})`);
+
+// --- extension/syntaxes/just.tmLanguage.json ---------------------------------
+// The grammar's builtin function and constant alternations (longest first).
+{
+  const grammarPath = path.join(root, 'extension', 'syntaxes', 'just.tmLanguage.json');
+  const grammar = JSON.parse(fs.readFileSync(grammarPath, 'utf8'));
+  const alt = (names) => [...names].sort((a, b) => b.length - a.length || (a < b ? -1 : 1)).join('|');
+  for (const p of grammar.repository.expression.patterns) {
+    if (p.name === 'support.function.builtin.just') p.match = '\\b(' + alt(functions.map((f) => f.name)) + ')(?=\\s*\\()';
+    if (p.name === 'support.constant.just') p.match = '\\b(' + alt(constants.map((c) => c.name)) + ')\\b';
+  }
+  fs.writeFileSync(grammarPath, JSON.stringify(grammar, null, 2) + '\n');
+}

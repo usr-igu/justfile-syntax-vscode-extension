@@ -1,36 +1,43 @@
-// Minimal Node loader for extension/just.wasm, mirroring extension/extension.js (used by the test scripts).
+// Loads the extension's own Engine and decoders under node, so the test scripts exercise
+// the shipped decoding code (ABI check, encodeInto sizing, table layout). The 'vscode'
+// module only exists inside the editor; a stand-in satisfies extension.js's top-level
+// uses of it.
 import fs from 'node:fs';
+import path from 'node:path';
+import Module, { createRequire } from 'node:module';
 
-export function loadEngine(wasmPath) {
-  const mod = new WebAssembly.Module(fs.readFileSync(wasmPath));
-  let ex = new WebAssembly.Instance(mod, {}).exports;
-  const enc = new TextEncoder();
-  const dec = new TextDecoder();
+const root = path.join(path.dirname(new URL(import.meta.url).pathname), '..');
+export const WASM = path.join(root, 'extension', 'just.wasm');
+
+/** @type {any} */
+const vscodeStub = new Proxy(function () {}, {
+  get: (_, key) => (key === Symbol.toPrimitive ? () => 0 : vscodeStub),
+  construct: () => ({}),
+  apply: () => vscodeStub,
+});
+const originalLoad = Module._load;
+Module._load = function (request, ...rest) {
+  return request === 'vscode' ? vscodeStub : originalLoad.call(this, request, ...rest);
+};
+const ext = createRequire(import.meta.url)(path.join(root, 'extension', 'extension.js'));
+Module._load = originalLoad;
+
+export const { Engine, decodeDiagnostics, undefinedNames, layout } = ext;
+
+export function loadEngine(wasmPath = WASM) {
+  const engine = new Engine(new WebAssembly.Module(fs.readFileSync(wasmPath)));
   return {
-    imports: WebAssembly.Module.imports(mod),
-    reset() { ex = new WebAssembly.Instance(mod, {}).exports; },
+    reset() { engine.ex = Engine.instantiate(engine.module); },
+    /** Raw tables plus decoded diagnostics. Uses run(), not analyze(): a trap must reach the fuzzer. */
     analyze(text) {
-      const max = text.length * 3;
-      const ptr = ex.jf_input(max);
-      const { written } = enc.encodeInto(text, new Uint8Array(ex.memory.buffer, ptr, max));
-      const h = ex.jf_analyze(written);
-      const H = new Uint32Array(ex.memory.buffer, h, 18);
-      const u32 = (p, n) => new Uint32Array(ex.memory.buffer, p, n).slice();
-      const textBytes = new Uint8Array(ex.memory.buffer, H[11], H[12]).slice();
-      const diagsRaw = u32(H[3], H[4]);
-      const diags = [];
-      for (let i = 0; i < diagsRaw.length; i += 8) {
-        diags.push({
-          line: diagsRaw[i], col: diagsRaw[i + 1], endLine: diagsRaw[i + 2], endCol: diagsRaw[i + 3],
-          severity: diagsRaw[i + 4],
-          message: dec.decode(textBytes.subarray(diagsRaw[i + 6], diagsRaw[i + 6] + diagsRaw[i + 7])),
-        });
-      }
-      return {
-        header: Array.from(H), diags,
-        semantic: u32(H[1], H[2]), ents: u32(H[5], H[6]), refs: u32(H[7], H[8]), folds: u32(H[9], H[10]),
-        tokenCount: H[15], pages: H[16],
-      };
+      const raw = engine.run(text);
+      return { ...raw, diags: decodeDiagnostics(raw) };
     },
   };
+}
+
+/** The .just files of a corpus directory, sorted by name. */
+export function readCorpus(dir) {
+  if (!dir) return [];
+  return fs.readdirSync(dir).filter((f) => f.endsWith('.just')).sort().map((name) => ({ name, text: fs.readFileSync(path.join(dir, name), 'utf8') }));
 }

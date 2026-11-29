@@ -12,7 +12,7 @@ const vscode = require('vscode');
 // call, so tables are copied out with .slice() immediately.
 // Views on memory.buffer are re-created after each call: memory.grow detaches it.
 
-const ABI_VERSION = 1, ENT = 20, REF = 6, DIAG = 8, FOLD = 3, NONE = 0xffffffff, HEADER_WORDS = 18;
+const ABI_VERSION = 1, ENT = 20, REF = 6, DIAG = 8, FOLD = 3, NONE = 0xffffffff, HEADER_WORDS = 17;
 const HAS_IMPORT = 1;
 
 const EMPTY = {
@@ -25,7 +25,6 @@ class Engine {
   constructor(module) {
     this.module = module;
     this.encoder = new TextEncoder();
-    this.traps = 0;
     this.ex = Engine.instantiate(module);
   }
 
@@ -51,7 +50,6 @@ class Engine {
       return this.run(text);
     } catch (err) {
       // A trap leaves the instance in an unknown state: start over with a fresh one.
-      this.traps++;
       this.ex = Engine.instantiate(this.module);
       if (err instanceof WebAssembly.RuntimeError) return EMPTY;
       throw err;
@@ -79,20 +77,52 @@ class Engine {
 }
 
 // Numbering shared with core/ (Entity_Kind, Entity_Flag, Ref ns/flags, Sem_Type).
-const Kind = { None: 0, Recipe: 1, Alias: 2, Variable: 3, Parameter: 4, Function: 5, FunctionParam: 6, Module: 7, Import: 8, Setting: 9 };
-const Flag = { Private: 1, Exported: 2, VariadicPlus: 8, VariadicStar: 16, Optional: 64, DocAttr: 2048 };
-const Ns = { Variable: 0, Recipe: 1, Function: 2, Module: 3 };
+const Kind = { Recipe: 1, Alias: 2, Variable: 3, Parameter: 4, Function: 5, FunctionParam: 6, Module: 7, Import: 8, Setting: 9 };
+const Flag = { Private: 1, Exported: 2, VariadicPlus: 8, VariadicStar: 16, HasDefault: 32, Optional: 64, DocAttr: 2048 };
+const Ns = { Variable: 0, Recipe: 1, Function: 2 };
 const RefFlag = { Def: 1, Unresolved: 2, Builtin: 4 };
-const Tok = { Keyword: 0, Function: 1, Variable: 2, Parameter: 3, Property: 4, Decorator: 5, Namespace: 6 };
+const Tok = { Property: 4, Decorator: 5 };
 const LEGEND = new vscode.SemanticTokensLegend(
   ['keyword', 'function', 'variable', 'parameter', 'property', 'decorator', 'namespace'],
   ['declaration', 'readonly', 'defaultLibrary'],
 );
 
+const decoder = new TextDecoder();
+
+/** Diagnostics of a raw analysis as plain objects, positions in (line, UTF-16 column). @param {typeof EMPTY} raw */
+function decodeDiagnostics(raw) {
+  const d = raw.diags, out = [];
+  for (let i = 0; i < d.length; i += DIAG) {
+    out.push({
+      line: d[i], col: d[i + 1], endLine: d[i + 2], endCol: d[i + 3], severity: d[i + 4],
+      message: decoder.decode(raw.text.subarray(d[i + 6], d[i + 6] + d[i + 7])),
+    });
+  }
+  return out;
+}
+
+/**
+ * Indices of the refs reported as undefined names: unresolved variables and recipes.
+ * Files with imports can see definitions from elsewhere, so they report none unless
+ * 'ignoreImports'. Functions are never reported: a newer just may know builtins these
+ * tables do not.
+ * @param {typeof EMPTY} raw @param {boolean} [ignoreImports]
+ */
+function undefinedNames(raw, ignoreImports = false) {
+  /** @type {number[]} */
+  const out = [];
+  if (raw.flags & HAS_IMPORT && !ignoreImports) return out;
+  const r = raw.refs;
+  for (let i = 0; i < r.length; i += REF) {
+    const ns = r[i + 4] & 0xff, flags = (r[i + 4] >>> 8) & 0xff;
+    if (flags & RefFlag.Unresolved && (ns === Ns.Variable || ns === Ns.Recipe)) out.push(i / REF);
+  }
+  return out;
+}
+
 // ---------------------------------------------------------------------------
 // Analysis: typed views over the flat tables. Positions are already (line, UTF-16 col).
 
-const decoder = new TextDecoder();
 /** @param {number} v */
 const opt = (v) => (v === NONE ? undefined : v);
 
@@ -101,17 +131,23 @@ const opt = (v) => (v === NONE ? undefined : v);
  *   range: vscode.Range, detailRange: vscode.Range, docRange: vscode.Range | undefined,
  *   firstChild: number | undefined, childCount: number }} Entity
  * @typedef {{ index: number, range: vscode.Range, target: number | undefined, ns: number, flags: number }} Ref
- * @typedef {{ line: number, start: number, length: number, type: number }} SemToken
  */
+
+const SEM = 4; // decoded semantic token: line, start, length, type
 
 class Analysis {
   /** @param {typeof EMPTY} raw @param {number} version */
   constructor(raw, version) {
     this.raw = raw;
     this.version = version;
+    // Lazily built per analysis (one per document version).
     /** @type {(Entity | undefined)[]} */
     this.entityCache = [];
-    /** @type {SemToken[] | undefined} */
+    /** @type {number[] | undefined} indices of top-level entities, in source order */
+    this.topCache = undefined;
+    /** @type {Map<number, number[]> | undefined} target entity -> ref indices */
+    this.refIndex = undefined;
+    /** @type {Uint32Array | undefined} absolute semantic tokens, SEM words each */
     this.semCache = undefined;
   }
 
@@ -134,7 +170,20 @@ class Analysis {
     return (this.entityCache[i] = e);
   }
 
-  *entities() { for (let i = 0; i < this.entityCount; i++) yield this.entity(i); }
+  /** Entities of the given kinds; the kind is tested on the raw table first. @param {...number} kinds */
+  *ofKind(...kinds) {
+    const d = this.raw.ents;
+    for (let i = 0; i < this.entityCount; i++) if (kinds.includes(d[i * ENT])) yield this.entity(i);
+  }
+
+  topLevel() {
+    if (!this.topCache) {
+      const d = this.raw.ents;
+      this.topCache = [];
+      for (let i = 0; i < this.entityCount; i++) if (d[i * ENT + 2] === NONE) this.topCache.push(i);
+    }
+    return this.topCache;
+  }
 
   /** @param {Entity} e */
   children(e) {
@@ -164,60 +213,51 @@ class Analysis {
 
   /** @param {number} target */
   refsTo(target) {
-    const out = [];
-    for (let i = 0; i < this.refCount; i++) if (this.raw.refs[i * REF + 3] === target) out.push(this.ref(i));
-    return out;
-  }
-
-  *unresolved() {
-    for (let i = 0; i < this.refCount; i++) if ((this.raw.refs[i * REF + 4] >>> 8) & RefFlag.Unresolved) yield this.ref(i);
-  }
-
-  semanticTokens() {
-    if (this.semCache) return this.semCache;
-    const d = this.raw.semantic, out = [];
-    let line = 0, start = 0;
-    for (let i = 0; i < d.length; i += 5) {
-      if (d[i]) { line += d[i]; start = d[i + 1]; } else start += d[i + 1];
-      out.push({ line, start, length: d[i + 2], type: d[i + 3] });
+    if (!this.refIndex) {
+      this.refIndex = new Map();
+      for (let i = 0; i < this.refCount; i++) {
+        const t = this.raw.refs[i * REF + 3];
+        if (t === NONE) continue;
+        const list = this.refIndex.get(t);
+        if (list) list.push(i); else this.refIndex.set(t, [i]);
+      }
     }
-    return (this.semCache = out);
+    return (this.refIndex.get(target) || []).map((i) => this.ref(i));
   }
 
-  /** @param {vscode.Position} pos */
+  /** The semantic token containing or touching pos, as [line, start, length, type]. @param {vscode.Position} pos */
   semanticAt(pos) {
-    const toks = this.semanticTokens();
-    let lo = 0, hi = toks.length - 1;
+    if (!this.semCache) {
+      const d = this.raw.semantic, out = new Uint32Array((d.length / 5) * SEM);
+      let line = 0, start = 0;
+      for (let i = 0, j = 0; i < d.length; i += 5, j += SEM) {
+        if (d[i]) { line += d[i]; start = d[i + 1]; } else start += d[i + 1];
+        out[j] = line; out[j + 1] = start; out[j + 2] = d[i + 2]; out[j + 3] = d[i + 3];
+      }
+      this.semCache = out;
+    }
+    const t = this.semCache;
+    let lo = 0, hi = t.length / SEM - 1;
     while (lo <= hi) {
-      const mid = (lo + hi) >>> 1, t = toks[mid];
-      if (t.line < pos.line || (t.line === pos.line && t.start + t.length < pos.character)) lo = mid + 1;
-      else if (t.line > pos.line || t.start > pos.character) hi = mid - 1;
-      else return t;
+      const mid = (lo + hi) >>> 1, o = mid * SEM;
+      if (t[o] < pos.line || (t[o] === pos.line && t[o + 1] + t[o + 2] < pos.character)) lo = mid + 1;
+      else if (t[o] > pos.line || t[o + 1] > pos.character) hi = mid - 1;
+      else return { line: t[o], start: t[o + 1], length: t[o + 2], type: t[o + 3] };
     }
     return undefined;
   }
 
-  *diagnostics() {
-    const d = this.raw.diags;
-    for (let i = 0; i < d.length; i += DIAG) {
-      yield {
-        range: new vscode.Range(d[i], d[i + 1], d[i + 2], d[i + 3]),
-        severity: d[i + 4],
-        message: decoder.decode(this.raw.text.subarray(d[i + 6], d[i + 6] + d[i + 7])),
-      };
-    }
-  }
-
   /** The top-level item at or above pos, if it is a recipe or a function. @param {vscode.Position} pos */
   scopeAt(pos) {
-    /** @type {Entity | undefined} */
-    let last;
-    for (const e of this.entities()) {
-      if (e.parent !== undefined) continue;
-      if (e.range.start.line > pos.line) break;
-      last = e;
+    const top = this.topLevel(), d = this.raw.ents;
+    let lo = 0, hi = top.length - 1, found = -1;
+    while (lo <= hi) {
+      const mid = (lo + hi) >>> 1;
+      if (d[top[mid] * ENT + 6] <= pos.line) { found = mid; lo = mid + 1; } else hi = mid - 1;
     }
-    return last && (last.kind === Kind.Recipe || last.kind === Kind.Function) ? last : undefined;
+    if (found < 0) return undefined;
+    const e = this.entity(top[found]);
+    return e.kind === Kind.Recipe || e.kind === Kind.Function ? e : undefined;
   }
 }
 
@@ -253,7 +293,7 @@ class Cache {
 // ---------------------------------------------------------------------------
 // Builtin documentation; builtins.json is generated from the just sources.
 
-/** @typedef {{ name: string, min: number, max: number | null, signature: string, doc: string }} BuiltinFunction */
+/** @typedef {{ name: string, min: number, max: number | null, signature: string, doc: string, aliasOf?: string }} BuiltinFunction */
 /** @typedef {{ name: string, kind: string, type: string, default: string, doc: string }} BuiltinSetting */
 /** @typedef {{ name: string, min: number, max: number, forms: { syntax: string, appliesTo: string, doc: string }[] }} BuiltinAttribute */
 /** @typedef {{ name: string, doc: string, since: string }} BuiltinConstant */
@@ -265,10 +305,6 @@ let B = { functions: [], settings: [], attributes: [], constants: [] };
 /** @type {Map<string, BuiltinAttribute>} */ let attrByName = new Map();
 /** @type {Map<string, BuiltinConstant>} */ let constByName = new Map();
 
-/** @param {string} name */
-function builtinFunction(name) {
-  return fnByName.get(name) || fnByName.get(name.replace(/_dir$/, '_directory')) || fnByName.get(name.replace(/_dir_native$/, '_directory_native'));
-}
 
 /** @param {string} s @param {number} [max] */
 const oneLine = (s, max = 80) => { const t = s.replace(/\s+/g, ' ').trim(); return t.length > max ? t.slice(0, max - 1) + '…' : t; };
@@ -277,6 +313,16 @@ const code = (text) => new vscode.MarkdownString().appendCodeblock(text, 'just')
 /** @param {string} s */
 const tick = (s) => '`' + s + '`';
 const IDENT = /^[A-Za-z_][A-Za-z0-9_-]*$/;
+
+/** Text of an item's header: from its name (or just after it) to the end of its detail. @param {vscode.TextDocument} doc @param {Entity} e @param {boolean} withName */
+const headerText = (doc, e, withName) => doc.getText(new vscode.Range(withName ? e.nameRange.start : e.nameRange.end, e.detailRange.end));
+
+/** Documentation of every form of an attribute. @param {BuiltinAttribute} at @param {boolean} withAppliesTo */
+function attrMarkdown(at, withAppliesTo) {
+  const md = new vscode.MarkdownString();
+  for (const f of at.forms) md.appendCodeblock(f.syntax, 'just').appendMarkdown(f.doc + (withAppliesTo ? ' *(' + f.appliesTo + ')*' : '') + '\n\n');
+  return md;
+}
 
 // ---------------------------------------------------------------------------
 // Providers. Each is a pure read of the cached analysis.
@@ -292,16 +338,15 @@ const SYMBOL_KIND = {
 /** @param {vscode.TextDocument} doc @param {Entity} e */
 function symbolDetail(doc, e) {
   switch (e.kind) {
-    case Kind.Recipe: return oneLine((e.flags & Flag.Private ? 'private ' : '') + doc.getText(new vscode.Range(e.nameRange.end, e.detailRange.end)));
+    case Kind.Recipe: return oneLine((e.flags & Flag.Private ? 'private ' : '') + headerText(doc, e, false));
     case Kind.Variable: return oneLine((e.flags & Flag.Exported ? 'export ' : '') + ':= ' + doc.getText(e.detailRange));
     case Kind.Alias: return '→ ' + doc.getText(e.detailRange);
     case Kind.Setting: return oneLine(doc.getText(e.detailRange));
-    case Kind.Function: return oneLine(doc.getText(new vscode.Range(e.nameRange.end, e.detailRange.end)));
+    case Kind.Function: return oneLine(headerText(doc, e, false));
     case Kind.Parameter: {
       if (e.flags & Flag.VariadicPlus) return 'one or more';
       if (e.flags & Flag.VariadicStar) return 'zero or more';
-      const t = doc.getText(e.range);
-      return t.includes('=') ? oneLine(t.slice(t.indexOf('=') + 1)) : '';
+      return e.flags & Flag.HasDefault ? oneLine(doc.getText(e.detailRange)) : '';
     }
     case Kind.Module: return e.flags & Flag.Optional ? 'optional module' : 'module';
     default: return '';
@@ -312,9 +357,8 @@ function symbolDetail(doc, e) {
 function symbol(doc, e) {
   const name = doc.getText(e.nameRange) || (e.kind === Kind.Import ? 'import' : '');
   if (!name) return undefined;
-  // DocumentSymbol requires selectionRange inside range; the whole outline fails otherwise.
-  const range = e.range.contains(e.nameRange) ? e.range : e.range.union(e.nameRange);
-  return new vscode.DocumentSymbol(name, symbolDetail(doc, e), SYMBOL_KIND[e.kind] || vscode.SymbolKind.Null, range, e.nameRange);
+  // The core guarantees range contains nameRange, which DocumentSymbol requires.
+  return new vscode.DocumentSymbol(name, symbolDetail(doc, e), SYMBOL_KIND[e.kind] || vscode.SymbolKind.Null, e.range, e.nameRange);
 }
 
 /** @param {vscode.TextDocument} doc @param {Entity} e */
@@ -355,8 +399,8 @@ function providers(get) {
   const symbols = {
     provideDocumentSymbols(doc) {
       const a = get(doc), out = [];
-      for (const e of a.entities()) {
-        if (e.parent !== undefined) continue;
+      for (const i of a.topLevel()) {
+        const e = a.entity(i);
         const s = symbol(doc, e);
         if (!s) continue;
         for (const c of a.children(e)) { const cs = symbol(doc, c); if (cs) s.children.push(cs); }
@@ -421,7 +465,7 @@ function providers(get) {
         if (!(r.flags & RefFlag.Builtin)) return undefined;
         const name = doc.getText(r.range);
         if (r.ns === Ns.Function) {
-          const f = builtinFunction(name);
+          const f = fnByName.get(name);
           return f && new vscode.Hover(code(f.signature).appendMarkdown(f.doc ? '\n\n' + f.doc : ''), r.range);
         }
         const c = constByName.get(name);
@@ -434,9 +478,7 @@ function providers(get) {
       if (t.type === Tok.Decorator) {
         const at = attrByName.get(word);
         if (!at) return undefined;
-        const md = new vscode.MarkdownString();
-        for (const f of at.forms) md.appendCodeblock(f.syntax, 'just').appendMarkdown(f.doc + ' *(' + f.appliesTo + ')*\n\n');
-        return new vscode.Hover(md, range);
+        return new vscode.Hover(attrMarkdown(at, true), range);
       }
       if (t.type === Tok.Property) {
         const s = settingByName.get(word);
@@ -465,7 +507,7 @@ const KEYWORDS = [
   ['mod', 'mod ${1:name}', 'Submodule'],
   ['set', 'set ', 'Setting'],
 ];
-const ITEM_KEYWORD = /^\s*(alias|export|eager|set|import|mod|unexport)\b/;
+const ITEM_KEYWORD = new RegExp('^\\s*(' + KEYWORDS.map((k) => k[0]).join('|') + ')\\b');
 
 /**
  * Lexical state at the end of a top-level line prefix: inside a string or comment, the
@@ -497,6 +539,41 @@ function scanLine(s) {
 /** @param {string} label @param {vscode.CompletionItemKind} kind @param {Partial<vscode.CompletionItem>} props */
 const item = (label, kind, props) => Object.assign(new vscode.CompletionItem(label, kind), props);
 
+/**
+ * Completion items that depend only on builtins.json: built once, on first use, and
+ * shared by every request.
+ * @type {{ settings: vscode.CompletionItem[], attributes: vscode.CompletionItem[], keywords: vscode.CompletionItem[], expressions: vscode.CompletionItem[] } | undefined}
+ */
+let staticCache;
+function staticItems() {
+  if (staticCache) return staticCache;
+  const C = vscode.CompletionItemKind;
+  const settings = B.settings.map((s) => item(s.name, C.Property, {
+    insertText: new vscode.SnippetString(s.kind === 'bool' ? s.name : s.kind === 'list' ? s.name + " := ['$1']" : s.name + " := '$1'"),
+    detail: s.type, documentation: new vscode.MarkdownString(s.doc),
+  }));
+  const attributes = B.attributes.map((at) => item(at.name, C.Event, {
+    insertText: at.min > 0 ? new vscode.SnippetString(at.name + "('$1')") : at.name,
+    documentation: attrMarkdown(at, false), detail: at.forms.length ? at.forms[0].appliesTo : undefined,
+  }));
+  const keywords = KEYWORDS.map(([label, snippet, detail]) => item(label, C.Keyword, {
+    insertText: new vscode.SnippetString(snippet), detail,
+    command: label === 'set' ? { command: 'editor.action.triggerSuggest', title: 'settings' } : undefined,
+  }));
+  const expressions = [
+    ...B.functions.filter((f) => !f.aliasOf).map((f) => item(f.name, C.Function, {
+      insertText: new vscode.SnippetString(f.name + (f.max === 0 ? '()' : '($1)')), detail: f.signature,
+      documentation: new vscode.MarkdownString(f.doc), sortText: '3',
+      command: f.max === 0 ? undefined : { command: 'editor.action.triggerParameterHints', title: 'signature' },
+    })),
+    ...B.constants.map((c) => item(c.name, C.Constant, { documentation: new vscode.MarkdownString(c.doc), sortText: '4' })),
+    item('if', C.Keyword, { insertText: new vscode.SnippetString("if ${1:a} == ${2:b} { ${3:'yes'} } else { ${4:'no'} }"), sortText: '5' }),
+    item('else', C.Keyword, { sortText: '5' }),
+    item('assert', C.Keyword, { insertText: new vscode.SnippetString('assert(${1:condition}, ${2:message})'), sortText: '5' }),
+  ];
+  return (staticCache = { settings, attributes, keywords, expressions });
+}
+
 /** @param {(d: vscode.TextDocument) => Analysis} get @returns {vscode.CompletionItemProvider} */
 function completion(get) {
   const C = vscode.CompletionItemKind;
@@ -506,22 +583,8 @@ function completion(get) {
       const before = line.slice(0, pos.character);
       const a = get(doc);
 
-      if (/^\s*set\s+[\w-]*$/.test(before)) {
-        return B.settings.map((s) => item(s.name, C.Property, {
-          insertText: new vscode.SnippetString(s.kind === 'bool' ? s.name : s.kind === 'list' ? s.name + " := ['$1']" : s.name + " := '$1'"),
-          detail: s.type, documentation: new vscode.MarkdownString(s.doc),
-        }));
-      }
-      if (/^\s*\[(?:[^\]]*,)?\s*[\w-]*$/.test(before) && !before.slice(before.lastIndexOf(',') + 1).includes('(')) {
-        return B.attributes.map((at) => {
-          const md = new vscode.MarkdownString();
-          for (const f of at.forms) md.appendCodeblock(f.syntax, 'just').appendMarkdown(f.doc + '\n\n');
-          return item(at.name, C.Event, {
-            insertText: at.min > 0 ? new vscode.SnippetString(at.name + "('$1')") : at.name,
-            documentation: md, detail: at.forms.length ? at.forms[0].appliesTo : undefined,
-          });
-        });
-      }
+      if (/^\s*set\s+[\w-]*$/.test(before)) return staticItems().settings;
+      if (/^\s*\[(?:[^\]]*,)?\s*[\w-]*$/.test(before) && !before.slice(before.lastIndexOf(',') + 1).includes('(')) return staticItems().attributes;
 
       const scope = a.scopeAt(pos);
       const interp = before.lastIndexOf('{{') > before.lastIndexOf('}}');
@@ -543,20 +606,14 @@ function completion(get) {
       if (s.assign) return expressions(doc, a, scope);
       // a parameter default in a header being typed: 'build target='
       if (/^@?[A-Za-z_][\w-]*\s.*=\s*[\w-]*$/.test(before) || s.depth > 0) return expressions(doc, a, undefined);
-      if (/^@?[\w-]*$/.test(before)) {
-        return KEYWORDS.map(([label, snippet, detail]) => item(label, C.Keyword, {
-          insertText: new vscode.SnippetString(snippet), detail,
-          command: label === 'set' ? { command: 'editor.action.triggerSuggest', title: 'settings' } : undefined,
-        }));
-      }
+      if (/^@?[\w-]*$/.test(before)) return staticItems().keywords;
       return undefined;
     },
   };
 
   /** @param {vscode.TextDocument} doc @param {Analysis} a */
   function recipes(doc, a) {
-    return [...a.entities()].filter((e) => e.kind === Kind.Recipe || e.kind === Kind.Alias)
-      .map((e) => item(doc.getText(e.nameRange), e.kind === Kind.Recipe ? C.Function : C.Interface, { detail: e.kind === Kind.Recipe ? 'recipe' : 'alias' }));
+    return [...a.ofKind(Kind.Recipe, Kind.Alias)].map((e) => item(doc.getText(e.nameRange), e.kind === Kind.Recipe ? C.Function : C.Interface, { detail: e.kind === Kind.Recipe ? 'recipe' : 'alias' }));
   }
 
   /** @param {vscode.TextDocument} doc @param {Analysis} a @param {Entity | undefined} scope */
@@ -567,30 +624,30 @@ function completion(get) {
     /** @param {vscode.CompletionItem} it */
     const add = (it) => { const k = String(it.label); if (!seen.has(k)) { seen.add(k); out.push(it); } };
     if (scope) for (const p of a.children(scope)) add(item(doc.getText(p.nameRange), C.TypeParameter, { detail: 'parameter', sortText: '0' }));
-    for (const e of a.entities()) {
+    for (const e of a.ofKind(Kind.Variable, Kind.Function)) {
       if (e.kind === Kind.Variable) {
         add(item(doc.getText(e.nameRange), C.Variable, { detail: oneLine(':= ' + doc.getText(e.detailRange), 60), sortText: '1' }));
       } else if (e.kind === Kind.Function) {
         const name = doc.getText(e.nameRange);
         add(item(name, C.Method, {
           insertText: new vscode.SnippetString(name + (e.childCount ? '($1)' : '()')),
-          detail: oneLine(doc.getText(new vscode.Range(e.nameRange.start, e.detailRange.end))), sortText: '2',
+          detail: oneLine(headerText(doc, e, true)), sortText: '2',
         }));
       }
     }
-    for (const f of B.functions) {
-      add(item(f.name, C.Function, {
-        insertText: new vscode.SnippetString(f.name + (f.max === 0 ? '()' : '($1)')), detail: f.signature,
-        documentation: new vscode.MarkdownString(f.doc), sortText: '3',
-        command: f.max === 0 ? undefined : { command: 'editor.action.triggerParameterHints', title: 'signature' },
-      }));
-    }
-    for (const c of B.constants) add(item(c.name, C.Constant, { documentation: new vscode.MarkdownString(c.doc), sortText: '4' }));
-    add(item('if', C.Keyword, { insertText: new vscode.SnippetString("if ${1:a} == ${2:b} { ${3:'yes'} } else { ${4:'no'} }"), sortText: '5' }));
-    add(item('else', C.Keyword, { sortText: '5' }));
-    add(item('assert', C.Keyword, { insertText: new vscode.SnippetString('assert(${1:condition}, ${2:message})'), sortText: '5' }));
+    for (const it of staticItems().expressions) add(it);
     return out;
   }
+}
+
+/** The identifier that ends just before offset 'end' (whitespace allowed in between). @param {string} text @param {number} end */
+function identifierBefore(text, end) {
+  let j = end;
+  while (j > 0 && /\s/.test(text[j - 1])) j--;
+  const stop = j;
+  while (j > 0 && /[A-Za-z0-9_-]/.test(text[j - 1])) j--;
+  while (j < stop && !/[A-Za-z_]/.test(text[j])) j++; // an identifier starts with a letter or '_'
+  return j < stop ? text.slice(j, stop) : undefined;
 }
 
 /** The innermost unclosed 'name(' in text (which ends at the cursor) and its argument index. @param {string} text */
@@ -613,8 +670,7 @@ function enclosingCall(text) {
       if (j >= text.length) break;
       i = j;
     } else if (c === '(') {
-      const m = text.slice(0, i).match(/([A-Za-z_][A-Za-z0-9_-]*)\s*$/);
-      stack.push({ name: m ? m[1] : undefined, arg: 0 });
+      stack.push({ name: identifierBefore(text, i), arg: 0 });
     } else if (c === '[') {
       stack.push({ name: undefined, arg: 0 });
     } else if (c === ')' || c === ']') {
@@ -635,10 +691,10 @@ function signatures(get) {
       if (!call) return undefined;
       /** @type {string | undefined} */ let label;
       /** @type {string | undefined} */ let docs;
-      for (const e of get(doc).entities()) {
-        if (e.kind === Kind.Function && doc.getText(e.nameRange) === call.name) label = doc.getText(new vscode.Range(e.nameRange.start, e.detailRange.end));
+      for (const e of get(doc).ofKind(Kind.Function)) {
+        if (doc.getText(e.nameRange) === call.name) label = headerText(doc, e, true);
       }
-      const f = label ? undefined : builtinFunction(call.name);
+      const f = label ? undefined : fnByName.get(call.name);
       if (f) { label = f.signature; docs = f.doc; }
       if (!label) return undefined;
       const sig = new vscode.SignatureInformation(label, docs ? new vscode.MarkdownString(docs) : undefined);
@@ -675,26 +731,24 @@ function diagnostics(get) {
     const config = vscode.workspace.getConfiguration('just', doc);
     if (!config.get('diagnostics.enabled', true)) return collection.delete(doc.uri);
     const a = get(doc), out = [];
-    for (const d of a.diagnostics()) {
-      const diag = new vscode.Diagnostic(d.range, d.message, SEVERITY[d.severity] === undefined ? vscode.DiagnosticSeverity.Error : SEVERITY[d.severity]);
-      diag.source = 'just';
-      out.push(diag);
+    for (const d of decodeDiagnostics(a.raw)) {
+      const severity = SEVERITY[d.severity] === undefined ? vscode.DiagnosticSeverity.Error : SEVERITY[d.severity];
+      out.push(new vscode.Diagnostic(new vscode.Range(d.line, d.col, d.endLine, d.endCol), d.message, severity));
     }
-    // Undefined names are reported only where the file sees every definition: a justfile
-    // without imports. Builtin functions are never reported, since a newer just may know
-    // functions these tables do not.
+    // Undefined names: in 'auto' mode only in files named like a justfile (a *.just file
+    // is usually imported by one, so it sees definitions from elsewhere).
     const mode = String(config.get('diagnostics.undefinedNames', 'auto'));
     const base = doc.uri.path.slice(doc.uri.path.lastIndexOf('/') + 1);
-    if (mode === 'always' || (mode === 'auto' && /^\.?justfile$/i.test(base) && !(a.raw.flags & HAS_IMPORT))) {
-      for (const r of a.unresolved()) {
-        if (r.ns !== Ns.Variable && r.ns !== Ns.Recipe) continue;
+    if (mode === 'always' || (mode === 'auto' && /^\.?justfile$/i.test(base))) {
+      for (const i of undefinedNames(a.raw, mode === 'always')) {
+        const r = a.ref(i);
         const what = r.ns === Ns.Recipe ? 'recipe ' : 'variable ';
         const diag = new vscode.Diagnostic(r.range, what + tick(doc.getText(r.range)) + ' is not defined', vscode.DiagnosticSeverity.Warning);
-        diag.source = 'just';
         diag.code = 'undefined-name';
         out.push(diag);
       }
     }
+    for (const diag of out) diag.source = 'just';
     collection.set(doc.uri, out);
   }
 
@@ -756,8 +810,8 @@ async function activate(context) {
       const editor = vscode.window.activeTextEditor;
       if (!editor || editor.document.languageId !== 'just') return;
       const doc = editor.document;
-      const picks = [...get(doc).entities()].filter((e) => e.kind === Kind.Recipe).map((e) => ({
-        label: doc.getText(e.nameRange), description: doc.getText(new vscode.Range(e.nameRange.end, e.detailRange.end)).trim(), range: e.nameRange,
+      const picks = [...get(doc).ofKind(Kind.Recipe)].map((e) => ({
+        label: doc.getText(e.nameRange), description: headerText(doc, e, false).trim(), range: e.nameRange,
       }));
       const pick = await vscode.window.showQuickPick(picks, { placeHolder: 'Go to recipe' });
       if (pick) {
@@ -768,7 +822,7 @@ async function activate(context) {
   );
   for (const d of vscode.workspace.textDocuments) diags.schedule(d, 0);
   log.info('analyzer loaded (' + wasm.byteLength + ' bytes)');
-  return { enclosingCall, engine: cache.engine };
 }
 
-module.exports = { activate, deactivate() {} };
+// Engine and the pure decoders are also exported for the node test scripts (test/engine-node.mjs).
+module.exports = { activate, deactivate() {}, Engine, decodeDiagnostics, undefinedNames, layout: { ENT, REF, DIAG, FOLD, NONE } };

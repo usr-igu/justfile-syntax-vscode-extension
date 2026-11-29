@@ -8,30 +8,21 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { loadEngine } from './engine-node.mjs';
+import { layout, loadEngine, readCorpus, undefinedNames } from './engine-node.mjs';
 
-const here = path.dirname(new URL(import.meta.url).pathname);
-const engine = loadEngine(path.join(here, '..', 'extension', 'just.wasm'));
+const engine = loadEngine();
 const [corpus, ...flags] = process.argv.slice(2);
 const verbose = flags.includes('--verbose');
 const work = fs.mkdtempSync(path.join(os.tmpdir(), 'just-diff-'));
 
-const files = fs.readdirSync(corpus).filter((f) => f.endsWith('.just')).sort();
+const files = readCorpus(corpus);
 const falsePositives = [], matched = [], missed = [], wrongLine = [];
-// Undefined-name warnings (synthesized by the extension from unresolved variable/recipe
-// refs in files without imports) are checked against just too.
+// Undefined-name warnings use the extension's own rule (undefinedNames) and are checked
+// against just too.
 const undefFalse = [], undefFound = [], undefMissed = [];
-const unresolved = (a) => {
-  const out = [];
-  for (let i = 0; i < a.refs.length; i += 6) {
-    const ns = a.refs[i + 4] & 0xff, flags = (a.refs[i + 4] >>> 8) & 0xff;
-    if ((ns === 0 || ns === 1) && flags & 2) out.push({ line: a.refs[i], col: a.refs[i + 1] });
-  }
-  return a.header[13] & 1 ? [] : out;
-};
+const unresolved = (a) => undefinedNames(a).map((i) => ({ line: a.refs[i * layout.REF], col: a.refs[i * layout.REF + 1] }));
 let accepted = 0;
-for (const f of files) {
-  const text = fs.readFileSync(path.join(corpus, f), 'utf8');
+for (const { name: f, text } of files) {
   const jf = path.join(work, 'justfile');
   fs.writeFileSync(jf, text);
   const r = spawnSync('just', ['--unstable', '--justfile', jf, '--working-directory', work, '--summary'], { encoding: 'utf8', timeout: 10000, env: { ...process.env, NO_COLOR: '1' } });

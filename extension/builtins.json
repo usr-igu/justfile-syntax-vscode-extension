@@ -45,6 +45,14 @@
    "doc": "Converts `value` to the canonical boolean values. Returns `[]` when `value` is `\"\"` `\"0\"` `\"false\"`, or `[]`, and `\"true\"` when `value` is `\"1\"` or `\"true\"`. All other values are an error. Can be used to parse booleans passed as arguments or environment variables."
   },
   {
+   "name": "cache_dir",
+   "min": 0,
+   "max": 0,
+   "aliasOf": "cache_directory",
+   "signature": "cache_dir()",
+   "doc": "Alias for `cache_directory`. The user-specific cache directory."
+  },
+  {
    "name": "cache_directory",
    "min": 0,
    "max": 0,
@@ -80,11 +88,27 @@
    "doc": "Simplify `path` by removing extra path separators, intermediate `.` components, and `..` where possible. `clean(\"foo//bar\")` is `foo/bar`, `clean(\"foo/..\")` is `.`, `clean(\"foo/./bar\")` is `foo/bar`."
   },
   {
+   "name": "config_dir",
+   "min": 0,
+   "max": 0,
+   "aliasOf": "config_directory",
+   "signature": "config_dir()",
+   "doc": "Alias for `config_directory`. The user-specific configuration directory."
+  },
+  {
    "name": "config_directory",
    "min": 0,
    "max": 0,
    "signature": "config_directory()",
    "doc": "The user-specific configuration directory."
+  },
+  {
+   "name": "config_local_dir",
+   "min": 0,
+   "max": 0,
+   "aliasOf": "config_local_directory",
+   "signature": "config_local_dir()",
+   "doc": "Alias for `config_local_directory`. The local user-specific configuration directory."
   },
   {
    "name": "config_local_directory",
@@ -94,11 +118,27 @@
    "doc": "The local user-specific configuration directory."
   },
   {
+   "name": "data_dir",
+   "min": 0,
+   "max": 0,
+   "aliasOf": "data_directory",
+   "signature": "data_dir()",
+   "doc": "Alias for `data_directory`. The user-specific data directory."
+  },
+  {
    "name": "data_directory",
    "min": 0,
    "max": 0,
    "signature": "data_directory()",
    "doc": "The user-specific data directory."
+  },
+  {
+   "name": "data_local_dir",
+   "min": 0,
+   "max": 0,
+   "aliasOf": "data_local_directory",
+   "signature": "data_local_dir()",
+   "doc": "Alias for `data_local_directory`. The local user-specific data directory."
   },
   {
    "name": "data_local_directory",
@@ -157,6 +197,14 @@
    "doc": "Abort execution and report error `message` to user."
   },
   {
+   "name": "executable_dir",
+   "min": 0,
+   "max": 0,
+   "aliasOf": "executable_directory",
+   "signature": "executable_dir()",
+   "doc": "Alias for `executable_directory`. The user-specific executable directory."
+  },
+  {
    "name": "executable_directory",
    "min": 0,
    "max": 0,
@@ -185,11 +233,35 @@
    "doc": "File name of `path` without extension. `file_stem(\"/foo/bar.txt\")` is `bar`."
   },
   {
+   "name": "home_dir",
+   "min": 0,
+   "max": 0,
+   "aliasOf": "home_directory",
+   "signature": "home_dir()",
+   "doc": "Alias for `home_directory`. The user's home directory."
+  },
+  {
    "name": "home_directory",
    "min": 0,
    "max": 0,
    "signature": "home_directory()",
    "doc": "The user's home directory."
+  },
+  {
+   "name": "invocation_dir",
+   "min": 0,
+   "max": 0,
+   "aliasOf": "invocation_directory",
+   "signature": "invocation_dir()",
+   "doc": "Alias for `invocation_directory`. Retrieves the absolute path to the current directory when `just` was invoked, before `just` changed it (chdir'd) prior to executing commands. On Windows, `invocation_directory()` uses `cygpath` to convert the invocation directory to a Cygwin-compatible `/`-separated path. Use `invocation_directory_native()` to return the verbatim invocation directory on all platforms."
+  },
+  {
+   "name": "invocation_dir_native",
+   "min": 0,
+   "max": 0,
+   "aliasOf": "invocation_directory_native",
+   "signature": "invocation_dir_native()",
+   "doc": "Alias for `invocation_directory_native`. Retrieves the absolute path to the current directory when `just` was invoked, before `just` changed it (chdir'd) prior to executing commands."
   },
   {
    "name": "invocation_directory",
@@ -255,6 +327,14 @@
    "doc": "Retrieves the path of the current `justfile`."
   },
   {
+   "name": "justfile_dir",
+   "min": 0,
+   "max": 0,
+   "aliasOf": "justfile_directory",
+   "signature": "justfile_dir()",
+   "doc": "Alias for `justfile_directory`. Retrieves the path of the parent directory of the current `justfile`."
+  },
+  {
    "name": "justfile_directory",
    "min": 0,
    "max": 0,
@@ -288,6 +368,14 @@
    "max": 1,
    "signature": "lowercase(s)",
    "doc": "Convert `s` to lowercase."
+  },
+  {
+   "name": "module_dir",
+   "min": 0,
+   "max": 0,
+   "aliasOf": "module_directory",
+   "signature": "module_dir()",
+   "doc": "Alias for `module_directory`. Returns the path of the parent directory of the current module file."
   },
   {
    "name": "module_directory",
@@ -337,6 +425,14 @@
    "max": 0,
    "signature": "os_family()",
    "doc": "— Operating system family; possible values are: `\"unix\"` and `\"windows\"`."
+  },
+  {
+   "name": "parent_dir",
+   "min": 1,
+   "max": 1,
+   "aliasOf": "parent_directory",
+   "signature": "parent_dir(path)",
+   "doc": "Alias for `parent_directory`. Parent directory of `path`. `parent_directory(\"/foo/bar.txt\")` is `/foo`."
   },
   {
    "name": "parent_directory",
@@ -402,6 +498,14 @@
    "doc": "— Search directories in the `PATH` environment variable for the executable `name` and return its full path, or halt with an error if no executable with `name` exists."
   },
   {
+   "name": "runtime_dir",
+   "min": 0,
+   "max": 0,
+   "aliasOf": "runtime_directory",
+   "signature": "runtime_dir()",
+   "doc": "Alias for `runtime_directory`. The user-specific runtime directory. Only defined on Linux."
+  },
+  {
    "name": "runtime_directory",
    "min": 0,
    "max": 0,
@@ -463,6 +567,14 @@
    "max": 1,
    "signature": "snakecase(s)",
    "doc": "Convert `s` to `snake_case`."
+  },
+  {
+   "name": "source_dir",
+   "min": 0,
+   "max": 0,
+   "aliasOf": "source_directory",
+   "signature": "source_dir()",
+   "doc": "Alias for `source_directory`. Retrieves the path of the parent directory of the current source file."
   },
   {
    "name": "source_directory",

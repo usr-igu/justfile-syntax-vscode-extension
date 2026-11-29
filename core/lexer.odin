@@ -107,7 +107,6 @@ Open_Delim :: struct {
 	kind: Delimiter,
 	sub:  String_Kind,
 	line: u32, // 0-based line of the opener
-	tok:  u32,
 }
 
 @(private = "file")
@@ -279,20 +278,8 @@ cur_indent :: #force_inline proc "contextless" (l: ^Lexer) -> []u8 {
 }
 
 @(private = "file")
-bytes_eq :: proc "contextless" (a, b: []u8) -> bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for i in 0 ..< len(a) {
-		if a[i] != b[i] {
-			return false
-		}
-	}
-	return true
-}
-@(private = "file")
 has_prefix :: proc "contextless" (a, prefix: []u8) -> bool {
-	return len(a) >= len(prefix) && bytes_eq(a[:len(prefix)], prefix)
+	return len(a) >= len(prefix) && bytes_is_bytes(a[:len(prefix)], prefix)
 }
 
 // ---------------------------------------------------------------------------
@@ -328,7 +315,7 @@ lex_line_start :: proc(l: ^Lexer) {
 
 	in_stack := false
 	for i in 0 ..< l.indent_depth {
-		if bytes_eq(indent_str(l, i), ws) {in_stack = true; break}
+		if bytes_is_bytes(indent_str(l, i), ws) {in_stack = true; break}
 	}
 
 	Ind :: enum {
@@ -346,7 +333,7 @@ lex_line_start :: proc(l: ^Lexer) {
 	switch {
 	case blank:
 		ind = .Blank
-	case bytes_eq(ws, cur):
+	case bytes_is_bytes(ws, cur):
 		ind = .Continue
 	case in_stack:
 		ind = .Decrease
@@ -377,7 +364,7 @@ lex_line_start :: proc(l: ^Lexer) {
 	case .Continue:
 		if len(cur) > 0 {advance_n(l, len(cur)); emit(l, .Whitespace)}
 	case .Decrease:
-		for !bytes_eq(cur_indent(l), ws) {
+		for !bytes_is_bytes(cur_indent(l), ws) {
 			lex_dedent(l)
 		}
 		if n > 0 {advance_n(l, n); emit(l, .Whitespace)}
@@ -532,7 +519,7 @@ lex_unknown :: proc(l: ^Lexer) {
 	advance(l)
 	b := diag_begin(l.diags)
 	sb_str(b, "unknown start of token '"); sb_bytes(b, l.src[l.tok_start:l.pos]); sb_str(b, "'")
-	diag_end(l.diags, b, l.tok_start, l.pos, .Error)
+	diag_end(l.diags, l.tok_start, l.pos, .Error)
 	emit(l, .Unspecified)
 }
 
@@ -588,7 +575,6 @@ open_delim :: proc "contextless" (l: ^Lexer, kind: Delimiter, sub: String_Kind =
 			kind = kind,
 			sub  = sub,
 			line = l.line,
-			tok  = u32(l.tokens.count),
 		}
 	}
 	l.delim_depth += 1
@@ -612,7 +598,7 @@ close_delim :: proc(l: ^Lexer, kind: Delimiter) {
 	if l.delim_depth == 0 {
 		b := diag_begin(l.diags)
 		sb_str(b, "unexpected closing delimiter `"); sb_str(b, DELIM_CLOSE[kind]); sb_str(b, "`")
-		diag_end(l.diags, b, l.pos, l.pos + 1, .Error)
+		diag_end(l.diags, l.pos, l.pos + 1, .Error)
 		return
 	}
 	top, stored := top_delim(l)
@@ -622,7 +608,7 @@ close_delim :: proc(l: ^Lexer, kind: Delimiter) {
 		sb_str(b, "mismatched closing delimiter `"); sb_str(b, DELIM_CLOSE[kind])
 		sb_str(b, "`, did you mean to close the `"); sb_str(b, DELIM_OPEN[top.kind])
 		sb_str(b, "` on line "); sb_uint(b, u64(top.line) + 1); sb_str(b, "?")
-		diag_end(l.diags, b, l.pos, l.pos + 1, .Error)
+		diag_end(l.diags, l.pos, l.pos + 1, .Error)
 	}
 }
 
@@ -634,7 +620,7 @@ lex_digraph :: proc(l: ^Lexer, c: u8, kind: Token_Kind) {
 	emit(l, .Unspecified)
 	b := diag_begin(l.diags)
 	sb_str(b, "expected character `"); sb_byte(b, c); sb_str(b, "`")
-	diag_end(l.diags, b, start, start + 1, .Error)
+	diag_end(l.diags, start, start + 1, .Error)
 }
 
 @(private = "file")
@@ -721,7 +707,7 @@ lex_string :: proc(l: ^Lexer, continued: bool, cont_kind: String_Kind) {
 				"unterminated backtick" if string_kind_is_backtick(kind) else "unterminated string",
 			)
 			hl := 2 if continued else len(delim)
-			diag_end(l.diags, b, l.tok_start, l.tok_start + hl, .Error)
+			diag_end(l.diags, l.tok_start, l.tok_start + hl, .Error)
 			tk: Token_Kind = .Backtick if string_kind_is_backtick(kind) else .String
 			if continued {
 				tk = .Format_String_End

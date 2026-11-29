@@ -65,7 +65,7 @@ Entity :: struct {
 	parent:       i32,
 	name_tok:     i32,
 	start, end:   u32, // whole item, attributes included
-	detail_start: u32, // recipe: name..last parameter; variable: value; setting: value
+	detail_start: u32, // recipe: name..last parameter; variable, setting, parameter default: value
 	detail_end:   u32,
 	doc_tok:      i32, // comment token (or doc attribute string token if Doc_Attr)
 	first_child:  i32, // first parameter entity
@@ -182,7 +182,7 @@ parse_tokens :: proc(p: ^Parser) {
 			t := p.toks[p.attr_first_tok]
 			b := diag_begin(p.diags)
 			sb_str(b, "extraneous attribute" if p.attr_count == 1 else "extraneous attributes")
-			diag_end(p.diags, b, int(t.start), int(t.start + t.len), .Error)
+			diag_end_tok(p.diags, t, .Error)
 		}
 
 		if p.failed {
@@ -444,7 +444,7 @@ unexpected :: proc(p: ^Parser) {
 		}
 		end = start
 	}
-	diag_end(p.diags, b, start, end, .Error)
+	diag_end(p.diags, start, end, .Error)
 }
 
 @(private)
@@ -458,7 +458,7 @@ error_name :: proc(p: ^Parser, ti: u32, sev: Severity, before: string, name: []u
 	t := p.toks[ti]
 	b := diag_begin(p.diags)
 	sb_str(b, before); sb_bytes(b, name); sb_str(b, after)
-	diag_end(p.diags, b, int(t.start), int(t.start + t.len), sev)
+	diag_end_tok(p.diags, t, sev)
 }
 
 @(private)
@@ -741,7 +741,7 @@ check_attributes :: proc(p: ^Parser, item_kind: string, name_tok: u32, valid: []
 		b := diag_begin(p.diags)
 		sb_str(b, item_kind); sb_str(b, " `"); sb_bytes(b, p.src[t.start:][:t.len])
 		sb_str(b, "` has invalid attribute `"); sb_str(b, a.name); sb_str(b, "`")
-		diag_end(p.diags, b, int(t.start), int(t.start + t.len), .Error)
+		diag_end_tok(p.diags, t, .Error)
 		return
 	}
 }
@@ -803,7 +803,7 @@ parse_attributes :: proc(p: ^Parser) {
 						u64(first_line),
 					); sb_str(b, " is duplicated on line "); sb_uint(b, u64(line_number(p, p.toks[n].start)))
 					t := p.toks[n]
-					diag_end(p.diags, b, int(t.start), int(t.start + t.len), .Error)
+					diag_end_tok(p.diags, t, .Error)
 					break
 				}
 			}
@@ -912,22 +912,30 @@ check_attribute_arity :: proc(p: ^Parser, n: u32, a: Builtin_Attribute, found: i
 	case:
 		sb_str(b, "at most "); count_noun(b, hi, "argument")
 	}
-	diag_end(p.diags, b, int(t.start), int(t.start + t.len), .Error)
+	diag_end_tok(p.diags, t, .Error)
+}
+
+// An item is private with [private] or a leading underscore in its name.
+@(private)
+is_private :: proc(p: ^Parser, name_tok: u32) -> bool {
+	return has_attr(p, "private") || lexeme(p, name_tok)[0] == '_'
 }
 
 // Attribute expressions may see the parameters of the recipe they decorate.
 @(private)
 bind_attribute_refs :: proc(p: ^Parser, scope: i32) {
-	if p.attr_ref_start >= p.refs.count {
+	if p.attr_count == 0 || p.attr_ref_start >= p.refs.count {
 		return
 	}
-	i := 0
-	for c := p.refs.first; c != nil; c = c.next {
-		for j in 0 ..< c.count {
-			if i >= p.attr_ref_start && c.items[j].scope == SCOPE_PENDING {
+	base := 0 // index of the chunk's first item
+	for c := p.refs.first; c != nil; base, c = base + c.count, c.next {
+		if base + c.count <= p.attr_ref_start {
+			continue // whole chunk precedes the attributes
+		}
+		for j in max(p.attr_ref_start - base, 0) ..< c.count {
+			if c.items[j].scope == SCOPE_PENDING {
 				c.items[j].scope = scope
 			}
-			i += 1
 		}
 	}
 }
@@ -940,7 +948,7 @@ parse_alias :: proc(p: ^Parser) {
 	p.toks[n].role = .Alias_Def
 	e, _ := new_entity(p, .Alias, n)
 	e.start = item_start(p, kw)
-	if has_attr(p, "private") || lexeme(p, n)[0] == '_' {
+	if is_private(p, n) {
 		e.flags += {.Private}
 	}
 	advance(p) // ':=' (or '=')
@@ -988,7 +996,7 @@ parse_assignment :: proc(p: ^Parser, flags: Entity_Flags) {
 	e, _ := new_entity(p, .Variable, n)
 	e.flags = flags
 	e.start = p.attr_start if p.attr_count > 0 else kw_start
-	if has_attr(p, "private") || lexeme(p, n)[0] == '_' {
+	if is_private(p, n) {
 		e.flags += {.Private}
 	}
 	advance(p) // ':='
@@ -1081,7 +1089,7 @@ parse_set :: proc(p: ^Parser) {
 		); sb_str(b, " is redefined on line ")
 		sb_uint(b, u64(line_number(p, p.toks[n].start)))
 		t := p.toks[n]
-		diag_end(p.diags, b, int(t.start), int(t.start + t.len), .Error)
+		diag_end_tok(p.diags, t, .Error)
 	} else {
 		p.settings_seen[si] = n + 1
 	}
@@ -1167,7 +1175,7 @@ parse_recipe :: proc(p: ^Parser, quiet: bool) -> (has_body: bool) {
 	if quiet {
 		e.flags += {.Quiet}
 	}
-	if has_attr(p, "private") || lexeme(p, n)[0] == '_' {
+	if is_private(p, n) {
 		e.flags += {.Private}
 	}
 	if has_attr(p, "script") {
@@ -1192,7 +1200,7 @@ parse_recipe :: proc(p: ^Parser, quiet: bool) -> (has_body: bool) {
 				"recipe `",
 			); sb_bytes(b, lexeme(p, n)); sb_str(b, "` has both `["); sb_str(b, c.a)
 			sb_str(b, "]` and `["); sb_str(b, c.b); sb_str(b, "]` attributes")
-			diag_end(p.diags, b, int(t.start), int(t.start + t.len), .Error)
+			diag_end_tok(p.diags, t, .Error)
 		}
 	}
 
@@ -1296,7 +1304,7 @@ parse_parameter :: proc(
 			b := diag_begin(p.diags)
 			sb_str(b, "recipe `"); sb_bytes(b, lexeme(p, u32(recipe.name_tok)))
 			sb_str(b, "` has duplicate parameter `"); sb_bytes(b, name); sb_str(b, "`")
-			diag_end(p.diags, b, int(t.start), int(t.start + t.len), .Error)
+			diag_end_tok(p.diags, t, .Error)
 			break
 		}
 	}
@@ -1310,8 +1318,10 @@ parse_parameter :: proc(
 
 	if accepted(p, .Equals) {
 		pe.flags += {.Has_Default}
+		pe.detail_start = cur(p).start // detail: the default value
 		p.param_limit = index
 		parse_value(p)
+		pe.detail_end = p.last_end
 		p.param_limit = -1
 		if p.failed {
 			return false
@@ -1464,24 +1474,35 @@ parse_body :: proc(p: ^Parser, recipe: ^Entity, ri: i32) -> bool {
 // ---------------------------------------------------------------------------
 // Expressions
 
+// Recursion guard for the expression parser: reports the limit once and fails the item.
+@(private)
+enter :: proc(p: ^Parser) -> bool {
+	if p.depth >= RECURSION_LIMIT {
+		if !p.failed {
+			t := cur(p)
+			diag_add(
+				p.diags,
+				int(t.start),
+				int(t.start + t.len),
+				.Error,
+				"parsing recursion depth exceeded",
+			)
+		}
+		p.failed = true
+		return false
+	}
+	p.depth += 1
+	return true
+}
+
 @(private)
 parse_expression :: proc(p: ^Parser) {
 	if p.failed {
 		return
 	}
-	if p.depth >= RECURSION_LIMIT {
-		t := cur(p)
-		diag_add(
-			p.diags,
-			int(t.start),
-			int(t.start + t.len),
-			.Error,
-			"parsing recursion depth exceeded",
-		)
-		p.failed = true
+	if !enter(p) {
 		return
 	}
-	p.depth += 1
 	defer p.depth -= 1
 
 	parse_disjunct(p)
@@ -1517,8 +1538,9 @@ parse_conjunct :: proc(p: ^Parser) {
 	if p.failed {
 		return
 	}
-	if p.depth >= RECURSION_LIMIT {parse_expression(p); return} 	// reports the limit
-	p.depth += 1
+	if !enter(p) {
+		return
+	}
 	defer p.depth -= 1
 
 	if next_is_keyword(p, "if") {
@@ -1557,8 +1579,9 @@ parse_conditional :: proc(p: ^Parser) {
 	}
 	if accept_keyword(p, "else") {
 		if next_is_keyword(p, "if") {
-			if p.depth >= RECURSION_LIMIT {parse_expression(p); return}
-			p.depth += 1
+			if !enter(p) {
+				return
+			}
 			parse_conditional(p)
 			p.depth -= 1
 		} else {
@@ -1579,8 +1602,9 @@ parse_value :: proc(p: ^Parser) {
 	if p.failed {
 		return
 	}
-	if p.depth >= RECURSION_LIMIT {parse_expression(p); return}
-	p.depth += 1
+	if !enter(p) {
+		return
+	}
 	defer p.depth -= 1
 
 	switch {
@@ -1837,24 +1861,7 @@ check_string :: proc(p: ^Parser, ti: u32, format_part: bool) {
 }
 
 @(private)
-HEX_DIGITS := [16]u8 {
-	'0',
-	'1',
-	'2',
-	'3',
-	'4',
-	'5',
-	'6',
-	'7',
-	'8',
-	'9',
-	'A',
-	'B',
-	'C',
-	'D',
-	'E',
-	'F',
-}
+HEX_DIGITS := "0123456789ABCDEF"
 
 @(private)
 parse_format_string :: proc(p: ^Parser) {

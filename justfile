@@ -24,8 +24,8 @@ wasm:
     fi
     # file names only in source locations, so the binary carries no build-machine paths
     odin build wasm -target:freestanding_wasm32 -no-entry-point -o:speed -source-code-locations:filename -out:extension/just.wasm
-    node -e 'const m = new WebAssembly.Module(require("fs").readFileSync("extension/just.wasm")); const i = WebAssembly.Module.imports(m); if (i.length) { console.error("just.wasm imports", i); process.exit(1) }'
-    echo "extension/just.wasm: $(stat -c %s extension/just.wasm) bytes, no imports"
+    node --input-type=module -e 'import { loadEngine } from "./test/engine-node.mjs"; loadEngine()'
+    echo "extension/just.wasm: $(stat -c %s extension/just.wasm) bytes, loads with no imports"
 
 # pack extension/ into a .vsix (no vsce, no npm)
 package: wasm
@@ -39,8 +39,8 @@ install: package
 dev *files: wasm
     code --extensionDevelopmentPath="$PWD/extension" {{files}}
 
-# run the local test suite (test-grammar fetches vscode-textmate into .build/npm on first use)
-test: check wasm test-core fuzz test-grammar
+# run the local test suite (fetches test-only node packages into .build/npm on first use)
+test: check check-js wasm test-core fuzz test-grammar
 
 odin_files := 'core/*.odin wasm/*.odin tests/*.odin'
 vet_flags := '-vet -strict-style -vet-tabs -disallow-do -warnings-as-errors -vet-using-param -vet-nil-deref -vet-uninitialized -vet-atomic-access'
@@ -77,9 +77,17 @@ test-core:
 fuzz iterations='20000': wasm
     node test/fuzz.mjs {{ if path_exists(corpus) == 'true' { corpus } else { '' } }} {{iterations}}
 
+# typecheck extension/extension.js (plain JS with JSDoc types) against the VS Code API
+check-js: npm-deps
+    .build/npm/node_modules/.bin/tsc --allowJs --checkJs --noEmit --strict --noUnusedLocals --target es2022 --lib es2022,dom --module commonjs --typeRoots .build/npm/node_modules/@types --types vscode extension/extension.js test/vscode-shim.d.ts
+
+# test-only node packages, kept out of the project in .build/npm
+[private]
+npm-deps:
+    [ -x .build/npm/node_modules/.bin/tsc ] && [ -d .build/npm/node_modules/vscode-textmate ] || npm install --silent --no-save --no-package-lock --prefix .build/npm @types/vscode@1.90.0 typescript@5 vscode-textmate vscode-oniguruma
+
 # TextMate grammar test with VS Code's tokenizer (installs it into .build/npm)
-test-grammar:
-    [ -d .build/npm/node_modules/vscode-textmate ] || npm install --silent --no-save --no-package-lock --prefix .build/npm vscode-textmate vscode-oniguruma
+test-grammar: npm-deps
     node test/grammar.mjs
 
 # run the extension in a real VS Code extension host: kind is node or web (opens a window briefly)

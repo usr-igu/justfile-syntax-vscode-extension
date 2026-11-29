@@ -18,14 +18,19 @@ BUILTIN_FUNCTIONS := [?]Builtin_Function {
 	{"blake3", 1, 1},
 	{"blake3_file", 1, 1},
 	{"bool", 1, 1},
+	{"cache_dir", 0, 0},
 	{"cache_directory", 0, 0},
 	{"canonicalize", 1, 1},
 	{"capitalize", 1, 1},
 	{"choose", 2, 2},
 	{"clean", 1, 1},
+	{"config_dir", 0, 0},
 	{"config_directory", 0, 0},
+	{"config_local_dir", 0, 0},
 	{"config_local_directory", 0, 0},
+	{"data_dir", 0, 0},
 	{"data_directory", 0, 0},
+	{"data_local_dir", 0, 0},
 	{"data_local_directory", 0, 0},
 	{"datetime", 1, 1},
 	{"datetime_utc", 1, 1},
@@ -34,11 +39,15 @@ BUILTIN_FUNCTIONS := [?]Builtin_Function {
 	{"env_var", 1, 1},
 	{"env_var_or_default", 2, 2},
 	{"error", 1, 1},
+	{"executable_dir", 0, 0},
 	{"executable_directory", 0, 0},
 	{"extension", 1, 1},
 	{"file_name", 1, 1},
 	{"file_stem", 1, 1},
+	{"home_dir", 0, 0},
 	{"home_directory", 0, 0},
+	{"invocation_dir", 0, 0},
+	{"invocation_dir_native", 0, 0},
 	{"invocation_directory", 0, 0},
 	{"invocation_directory_native", 0, 0},
 	{"is_dependency", 0, 0},
@@ -48,11 +57,13 @@ BUILTIN_FUNCTIONS := [?]Builtin_Function {
 	{"just_pid", 0, 0},
 	{"just_version", 0, 0},
 	{"justfile", 0, 0},
+	{"justfile_dir", 0, 0},
 	{"justfile_directory", 0, 0},
 	{"kebabcase", 1, 1},
 	{"len", 1, 1},
 	{"lowercamelcase", 1, 1},
 	{"lowercase", 1, 1},
+	{"module_dir", 0, 0},
 	{"module_directory", 0, 0},
 	{"module_file", 0, 0},
 	{"module_path", 0, 0},
@@ -60,6 +71,7 @@ BUILTIN_FUNCTIONS := [?]Builtin_Function {
 	{"num_jobs", 0, 0},
 	{"os", 0, 0},
 	{"os_family", 0, 0},
+	{"parent_dir", 1, 1},
 	{"parent_directory", 1, 1},
 	{"path_exists", 1, 1},
 	{"prepend", 2, 2},
@@ -69,6 +81,7 @@ BUILTIN_FUNCTIONS := [?]Builtin_Function {
 	{"replace", 3, 3},
 	{"replace_regex", 3, 3},
 	{"require", 1, 1},
+	{"runtime_dir", 0, 0},
 	{"runtime_directory", 0, 0},
 	{"semver_matches", 2, 2},
 	{"sha256", 1, 1},
@@ -78,6 +91,7 @@ BUILTIN_FUNCTIONS := [?]Builtin_Function {
 	{"shoutysnakecase", 1, 1},
 	{"show", 1, 1},
 	{"snakecase", 1, 1},
+	{"source_dir", 0, 0},
 	{"source_directory", 0, 0},
 	{"source_file", 0, 0},
 	{"split", 1, 2},
@@ -252,25 +266,7 @@ bsearch :: proc "contextless" (
 
 find_builtin_function :: proc "contextless" (name: []u8) -> int {
 	key :: proc "contextless" (i: int) -> string {return BUILTIN_FUNCTIONS[i].name}
-	if i := bsearch(name, len(BUILTIN_FUNCTIONS), key); i >= 0 {
-		return i
-	}
-	// just accepts `foo_dir` for `foo_directory` and `foo_dir_native` for `foo_directory_native`.
-	buf: [64]u8
-	suffix: string
-	stem: []u8
-	if has_suffix(
-		name,
-		"_dir",
-	) {stem = name[:len(name) - 4]; suffix = "_directory"} else if has_suffix(name, "_dir_native") {stem = name[:len(name) - 11]; suffix = "_directory_native"} else {
-		return -1
-	}
-	if len(stem) + len(suffix) > len(buf) {
-		return -1
-	}
-	n := copy(buf[:], stem)
-	for i in 0 ..< len(suffix) {buf[n] = suffix[i]; n += 1}
-	return bsearch(buf[:n], len(BUILTIN_FUNCTIONS), key)
+	return bsearch(name, len(BUILTIN_FUNCTIONS), key)
 }
 
 find_builtin_setting :: proc "contextless" (name: []u8) -> int {
@@ -286,20 +282,6 @@ find_builtin_attribute :: proc "contextless" (name: []u8) -> int {
 find_builtin_constant :: proc "contextless" (name: []u8) -> int {
 	key :: proc "contextless" (i: int) -> string {return BUILTIN_CONSTANTS[i]}
 	return bsearch(name, len(BUILTIN_CONSTANTS), key)
-}
-
-@(private)
-has_suffix :: proc "contextless" (s: []u8, suffix: string) -> bool {
-	if len(s) < len(suffix) {
-		return false
-	}
-	off := len(s) - len(suffix)
-	for i in 0 ..< len(suffix) {
-		if s[off + i] != suffix[i] {
-			return false
-		}
-	}
-	return true
 }
 
 bytes_is :: proc "contextless" (s: []u8, lit: string) -> bool {

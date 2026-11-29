@@ -50,28 +50,28 @@ ptr32 :: #force_inline proc "contextless" (s: []$T) -> u32 {
 	return u32(uintptr(raw_data(s))) if len(s) > 0 else 0
 }
 
-// Returns a buffer of at least 'len' bytes for the host to write source text into.
+// Returns a buffer of at least 'size' bytes for the host to write source text into.
 @(export)
-jf_input :: proc "c" (len: u32) -> rawptr {
+jf_input :: proc "c" (size: u32) -> rawptr {
 	if input_arena == nil {
 		input_arena = jc.arena_alloc()
 	}
 	jc.arena_clear(input_arena)
-	input_buf = cast([^]u8)jc.arena_push(input_arena, uint(len) + 1, 16)
-	input_cap = len
+	input_buf = cast([^]u8)jc.arena_push(input_arena, uint(size) + 1, 16)
+	input_cap = size
 	return input_buf
 }
 
-// Analyses the first 'len' bytes of the input buffer.
+// Analyses the first 'size' bytes of the input buffer.
 @(export)
-jf_analyze :: proc "c" (len: u32) -> ^Result_Header {
+jf_analyze :: proc "c" (size: u32) -> ^Result_Header {
 	context = runtime.default_context()
 	if result_arena == nil {
 		result_arena = jc.arena_alloc()
 	}
 	jc.arena_clear(result_arena)
 
-	n := min(len, input_cap)
+	n := min(size, input_cap)
 	src := input_buf[:n] if input_buf != nil else nil
 	a := jc.analyze(result_arena, src)
 
@@ -79,17 +79,17 @@ jf_analyze :: proc "c" (len: u32) -> ^Result_Header {
 	h^ = Result_Header {
 		version     = ABI_VERSION,
 		sem_ptr     = ptr32(a.semantic),
-		sem_len     = u32(len_of(a.semantic)),
+		sem_len     = u32(len(a.semantic)),
 		diag_ptr    = ptr32(a.diags),
-		diag_len    = u32(len_of(a.diags)),
+		diag_len    = u32(len(a.diags)),
 		ent_ptr     = ptr32(a.ents),
-		ent_len     = u32(len_of(a.ents)),
+		ent_len     = u32(len(a.ents)),
 		ref_ptr     = ptr32(a.refs),
-		ref_len     = u32(len_of(a.refs)),
+		ref_len     = u32(len(a.refs)),
 		fold_ptr    = ptr32(a.folds),
-		fold_len    = u32(len_of(a.folds)),
+		fold_len    = u32(len(a.folds)),
 		text_ptr    = ptr32(a.text),
-		text_len    = u32(len_of(a.text)),
+		text_len    = u32(len(a.text)),
 		flags       = transmute(u32)a.flags,
 		line_count  = a.line_count,
 		token_count = a.token_count,
@@ -98,8 +98,6 @@ jf_analyze :: proc "c" (len: u32) -> ^Result_Header {
 	return h
 }
 
-@(private)
-len_of :: #force_inline proc "contextless" (s: []$T) -> int {return len(s)}
 
 // Constants the host checks against its own copy of the layout.
 @(export)

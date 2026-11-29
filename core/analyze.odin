@@ -124,7 +124,7 @@ analyze :: proc(out: ^Arena, src: []u8) -> Analysis {
 	a.text = list_flatten(out, diags.text.bytes)
 	a.ents = emit_entities(out, &pm, toks, ents)
 	a.refs = emit_refs(out, &pm, toks, refs)
-	a.folds = emit_folds(out, sa, &pm, src, toks, ents)
+	a.folds = emit_folds(out, sa, &pm, toks, ents)
 	return a
 }
 
@@ -246,10 +246,7 @@ resolve :: proc(a: ^Arena, p: ^Parser, ents: []Entity, refs: []Ref, diags: ^Diag
 						t := p.toks[r.tok]
 						b := diag_begin(diags)
 						sb_str(b, "function `"); sb_bytes(b, name); sb_str(b, "` called with ")
-						sb_uint(
-							b,
-							u64(r.args),
-						); sb_str(b, " argument" if r.args == 1 else " arguments")
+						count_noun(b, int(r.args), "argument")
 						sb_str(b, " but takes ")
 						switch {
 						case f.max_args == VARIADIC:
@@ -260,7 +257,7 @@ resolve :: proc(a: ^Arena, p: ^Parser, ents: []Entity, refs: []Ref, diags: ^Diag
 							sb_uint(b, u64(f.min_args)); sb_str(b, " or ")
 							sb_uint(b, u64(f.max_args))
 						}
-						diag_end(diags, b, int(t.start), int(t.start + t.len), .Warning)
+						diag_end_tok(diags, t, .Warning)
 					}
 				}
 			}
@@ -463,8 +460,9 @@ emit_entities :: proc(out: ^Arena, pm: ^Pos_Map, toks: []Token, ents: []Entity) 
 		d[3], d[4] = pos_of(pm, nt.start)
 		name_end_line, name_end_col := pos_of(pm, nt.start + nt.len)
 		d[5] = name_end_col if name_end_line == d[3] else d[4]
-		d[6], d[7] = pos_of(pm, e.start)
-		d[8], d[9] = pos_of(pm, max(e.end, e.start))
+		// the range always contains the name (VS Code requires it for document symbols)
+		d[6], d[7] = pos_of(pm, min(e.start, nt.start))
+		d[8], d[9] = pos_of(pm, max(e.end, e.start, nt.start + nt.len))
 		d[10], d[11] = pos_of(pm, e.detail_start)
 		d[12], d[13] = pos_of(pm, max(e.detail_end, e.detail_start))
 		if e.doc_tok >= 0 {
@@ -509,14 +507,7 @@ Fold :: struct {
 }
 
 @(private)
-emit_folds :: proc(
-	out: ^Arena,
-	sa: ^Arena,
-	pm: ^Pos_Map,
-	src: []u8,
-	toks: []Token,
-	ents: []Entity,
-) -> []u32 {
+emit_folds :: proc(out: ^Arena, sa: ^Arena, pm: ^Pos_Map, toks: []Token, ents: []Entity) -> []u32 {
 	folds: List(Fold)
 	for e in ents {
 		if e.kind != .Recipe && e.kind != .Function && e.kind != .Variable && e.kind != .Setting {
@@ -530,10 +521,7 @@ emit_folds :: proc(
 	}
 
 	// Multi-line tokens, delimiter pairs and runs of whole-line comments.
-	Open :: struct {
-		line: u32,
-	}
-	stack: [64]Open
+	stack: [64]u32 // opening line per bracket depth
 	depth := 0
 	run_start, run_end: u32 = NONE, NONE
 	for t in toks {
@@ -545,7 +533,7 @@ emit_folds :: proc(
 				list_push(sa, &folds, Fold{sl, el, 0})
 			}
 		case .Paren_L, .Bracket_L, .Brace_L, .Interpolation_Start:
-			if depth < len(stack) {l, _ := pos_of(pm, t.start); stack[depth] = {l}}
+			if depth < len(stack) {stack[depth], _ = pos_of(pm, t.start)}
 			depth += 1
 		case .Paren_R, .Bracket_R, .Brace_R, .Interpolation_End:
 			if depth > 0 {
@@ -553,15 +541,15 @@ emit_folds :: proc(
 				if depth < len(stack) {
 					l, _ := pos_of(pm, t.start)
 					// keep the closing line visible
-					if l > stack[depth].line + 1 {
-						list_push(sa, &folds, Fold{stack[depth].line, l - 1, 0})
+					if l > stack[depth] + 1 {
+						list_push(sa, &folds, Fold{stack[depth], l - 1, 0})
 					}
 				}
 			}
 		case .Comment:
 			l, _ := pos_of(pm, t.start)
 			whole_line := true
-			for b in src[pm.starts[l]:t.start] {
+			for b in pm.src[pm.starts[l]:t.start] {
 				if b != ' ' && b != '	' {whole_line = false; break}
 			}
 			if whole_line && run_end != NONE && l == run_end + 1 {
