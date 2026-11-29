@@ -1,0 +1,100 @@
+@(private) str_cmp :: proc "contextless" (a: []u8, b: string) -> int {
+	n := min(len(a), len(b))
+	for i in 0 ..< n {
+		if a[i] != b[i] {
+			return int(a[i]) - int(b[i])
+		}
+	}
+	return len(a) - len(b)
+}
+
+@(private) bsearch :: proc "contextless" (name: []u8, count: int, key: proc "contextless" (i: int) -> string) -> int {
+	lo, hi := 0, count - 1
+	for lo <= hi {
+		mid := (lo + hi) / 2
+		c := str_cmp(name, key(mid))
+		if c == 0 {
+			return mid
+		}
+		if c < 0 {
+			hi = mid - 1
+		} else {
+			lo = mid + 1
+		}
+	}
+	return -1
+}
+
+find_builtin_function :: proc "contextless" (name: []u8) -> int {
+	key :: proc "contextless" (i: int) -> string { return BUILTIN_FUNCTIONS[i].name }
+	if i := bsearch(name, len(BUILTIN_FUNCTIONS), key); i >= 0 {
+		return i
+	}
+	// just accepts `foo_dir` for `foo_directory` and `foo_dir_native` for `foo_directory_native`.
+	buf: [64]u8
+	suffix: string
+	stem: []u8
+	if has_suffix(name, "_dir") { stem = name[:len(name) - 4]; suffix = "_directory" }
+	else if has_suffix(name, "_dir_native") { stem = name[:len(name) - 11]; suffix = "_directory_native" }
+	else {
+		return -1
+	}
+	if len(stem) + len(suffix) > len(buf) {
+		return -1
+	}
+	n := copy(buf[:], stem)
+	for i in 0 ..< len(suffix) { buf[n] = suffix[i]; n += 1 }
+	return bsearch(buf[:n], len(BUILTIN_FUNCTIONS), key)
+}
+
+find_builtin_setting :: proc "contextless" (name: []u8) -> int {
+	key :: proc "contextless" (i: int) -> string { return BUILTIN_SETTINGS[i].name }
+	return bsearch(name, len(BUILTIN_SETTINGS), key)
+}
+
+find_builtin_attribute :: proc "contextless" (name: []u8) -> int {
+	key :: proc "contextless" (i: int) -> string { return BUILTIN_ATTRIBUTES[i].name }
+	return bsearch(name, len(BUILTIN_ATTRIBUTES), key)
+}
+
+find_builtin_constant :: proc "contextless" (name: []u8) -> int {
+	key :: proc "contextless" (i: int) -> string { return BUILTIN_CONSTANTS[i] }
+	return bsearch(name, len(BUILTIN_CONSTANTS), key)
+}
+
+@(private) has_suffix :: proc "contextless" (s: []u8, suffix: string) -> bool {
+	if len(s) < len(suffix) {
+		return false
+	}
+	off := len(s) - len(suffix)
+	for i in 0 ..< len(suffix) {
+		if s[off + i] != suffix[i] {
+			return false
+		}
+	}
+	return true
+}
+
+bytes_is :: proc "contextless" (s: []u8, lit: string) -> bool {
+	if len(s) != len(lit) {
+		return false
+	}
+	for i in 0 ..< len(s) {
+		if s[i] != lit[i] {
+			return false
+		}
+	}
+	return true
+}
+
+bytes_is_bytes :: proc "contextless" (a, b: []u8) -> bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i in 0 ..< len(a) {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
+}

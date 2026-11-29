@@ -1,0 +1,1353 @@
+{
+ "generatedFrom": "just 1.59.0 (src/*.rs and README.md), by scripts/gen-builtins.mjs",
+ "version": "1.59.0",
+ "functions": [
+  {
+   "name": "absolute_path",
+   "min": 1,
+   "max": 1,
+   "signature": "absolute_path(path)",
+   "doc": "Absolute path to relative `path` in the working directory. `absolute_path(\"./bar.txt\")` in directory `/foo` is `/foo/bar.txt`."
+  },
+  {
+   "name": "append",
+   "min": 2,
+   "max": 2,
+   "signature": "append(suffix, s)",
+   "doc": "Append `suffix` to whitespace-separated strings in `s`. `append('/src', 'foo bar baz')` → `'foo/src bar/src baz/src'`"
+  },
+  {
+   "name": "arch",
+   "min": 0,
+   "max": 0,
+   "signature": "arch()",
+   "doc": "— Instruction set architecture. Possible values are: `\"aarch64\"`, `\"arm\"`, `\"asmjs\"`, `\"hexagon\"`, `\"mips\"`, `\"msp430\"`, `\"powerpc\"`, `\"powerpc64\"`, `\"s390x\"`, `\"sparc\"`, `\"wasm32\"`, `\"x86\"`, `\"x86_64\"`, and `\"xcore\"`."
+  },
+  {
+   "name": "blake3",
+   "min": 1,
+   "max": 1,
+   "signature": "blake3(string)",
+   "doc": "Return [BLAKE3] hash of `string` as hexadecimal string."
+  },
+  {
+   "name": "blake3_file",
+   "min": 1,
+   "max": 1,
+   "signature": "blake3_file(path)",
+   "doc": "Return [BLAKE3] hash of file at `path` as hexadecimal string."
+  },
+  {
+   "name": "bool",
+   "min": 1,
+   "max": 1,
+   "signature": "bool(value)",
+   "doc": "Converts `value` to the canonical boolean values. Returns `[]` when `value` is `\"\"` `\"0\"` `\"false\"`, or `[]`, and `\"true\"` when `value` is `\"1\"` or `\"true\"`. All other values are an error. Can be used to parse booleans passed as arguments or environment variables."
+  },
+  {
+   "name": "cache_directory",
+   "min": 0,
+   "max": 0,
+   "signature": "cache_directory()",
+   "doc": "The user-specific cache directory."
+  },
+  {
+   "name": "canonicalize",
+   "min": 1,
+   "max": 1,
+   "signature": "canonicalize(path)",
+   "doc": "Canonicalize `path` by resolving symlinks and removing `.`, `..`, and extra `/`s where possible."
+  },
+  {
+   "name": "capitalize",
+   "min": 1,
+   "max": 1,
+   "signature": "capitalize(s)",
+   "doc": "Convert first character of `s` to uppercase and the rest to lowercase."
+  },
+  {
+   "name": "choose",
+   "min": 2,
+   "max": 2,
+   "signature": "choose(n, alphabet)",
+   "doc": "Generate a string of `n` randomly selected characters from `alphabet`, which may not contain repeated characters. For example, `choose('64', HEX)` will generate a random 64-character lowercase hex string."
+  },
+  {
+   "name": "clean",
+   "min": 1,
+   "max": 1,
+   "signature": "clean(path)",
+   "doc": "Simplify `path` by removing extra path separators, intermediate `.` components, and `..` where possible. `clean(\"foo//bar\")` is `foo/bar`, `clean(\"foo/..\")` is `.`, `clean(\"foo/./bar\")` is `foo/bar`."
+  },
+  {
+   "name": "config_directory",
+   "min": 0,
+   "max": 0,
+   "signature": "config_directory()",
+   "doc": "The user-specific configuration directory."
+  },
+  {
+   "name": "config_local_directory",
+   "min": 0,
+   "max": 0,
+   "signature": "config_local_directory()",
+   "doc": "The local user-specific configuration directory."
+  },
+  {
+   "name": "data_directory",
+   "min": 0,
+   "max": 0,
+   "signature": "data_directory()",
+   "doc": "The user-specific data directory."
+  },
+  {
+   "name": "data_local_directory",
+   "min": 0,
+   "max": 0,
+   "signature": "data_local_directory()",
+   "doc": "The local user-specific data directory."
+  },
+  {
+   "name": "datetime",
+   "min": 1,
+   "max": 1,
+   "signature": "datetime(format)",
+   "doc": "Return local time with `format`."
+  },
+  {
+   "name": "datetime_utc",
+   "min": 1,
+   "max": 1,
+   "signature": "datetime_utc(format)",
+   "doc": "Return UTC time with `format`."
+  },
+  {
+   "name": "encode_uri_component",
+   "min": 1,
+   "max": 1,
+   "signature": "encode_uri_component(s)",
+   "doc": "Percent-encode characters in `s` except `[A-Za-z0-9_.!~*'()-]`, matching the behavior of the [JavaScript `encodeURIComponent` function](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/encodeURIComponent)."
+  },
+  {
+   "name": "env",
+   "min": 1,
+   "max": 2,
+   "signature": "env(keys, default)",
+   "doc": "Checks for the environment variables named in `keys` in order and returns the value of the first that is set. Returns `default` if none are set or an error if `default` is omitted."
+  },
+  {
+   "name": "env_var",
+   "min": 1,
+   "max": 1,
+   "signature": "env_var(key)",
+   "doc": "— Deprecated alias for `env(key)`."
+  },
+  {
+   "name": "env_var_or_default",
+   "min": 2,
+   "max": 2,
+   "signature": "env_var_or_default(key, default)",
+   "doc": "— Deprecated alias for `env(key, default)`."
+  },
+  {
+   "name": "error",
+   "min": 1,
+   "max": 1,
+   "signature": "error(message)",
+   "doc": "Abort execution and report error `message` to user."
+  },
+  {
+   "name": "executable_directory",
+   "min": 0,
+   "max": 0,
+   "signature": "executable_directory()",
+   "doc": "The user-specific executable directory."
+  },
+  {
+   "name": "extension",
+   "min": 1,
+   "max": 1,
+   "signature": "extension(path)",
+   "doc": "Extension of `path`. `extension(\"/foo/bar.txt\")` is `txt`."
+  },
+  {
+   "name": "file_name",
+   "min": 1,
+   "max": 1,
+   "signature": "file_name(path)",
+   "doc": "File name of `path` with any leading directory components removed. `file_name(\"/foo/bar.txt\")` is `bar.txt`."
+  },
+  {
+   "name": "file_stem",
+   "min": 1,
+   "max": 1,
+   "signature": "file_stem(path)",
+   "doc": "File name of `path` without extension. `file_stem(\"/foo/bar.txt\")` is `bar`."
+  },
+  {
+   "name": "home_directory",
+   "min": 0,
+   "max": 0,
+   "signature": "home_directory()",
+   "doc": "The user's home directory."
+  },
+  {
+   "name": "invocation_directory",
+   "min": 0,
+   "max": 0,
+   "signature": "invocation_directory()",
+   "doc": "Retrieves the absolute path to the current directory when `just` was invoked, before `just` changed it (chdir'd) prior to executing commands. On Windows, `invocation_directory()` uses `cygpath` to convert the invocation directory to a Cygwin-compatible `/`-separated path. Use `invocation_directory_native()` to return the verbatim invocation directory on all platforms."
+  },
+  {
+   "name": "invocation_directory_native",
+   "min": 0,
+   "max": 0,
+   "signature": "invocation_directory_native()",
+   "doc": "Retrieves the absolute path to the current directory when `just` was invoked, before `just` changed it (chdir'd) prior to executing commands."
+  },
+  {
+   "name": "is_dependency",
+   "min": 0,
+   "max": 0,
+   "signature": "is_dependency()",
+   "doc": "Returns the string `true` if the current recipe is being run as a dependency of another recipe, rather than being run directly, otherwise returns the string `false`."
+  },
+  {
+   "name": "join",
+   "min": 2,
+   "max": null,
+   "signature": "join(a, b…)",
+   "doc": "*This function uses `/` on Unix and `\\` on Windows, which can lead to unwanted behavior. The `/` operator, e.g., `a / b`, which always uses `/`, should be considered as a replacement unless `\\`s are specifically desired on Windows.* Join path `a` with path `b`. `join(\"foo/bar\", \"baz\")` is `foo/bar/baz`. Accepts two or more arguments."
+  },
+  {
+   "name": "join_list",
+   "min": 1,
+   "max": 2,
+   "signature": "join_list(value, separator)",
+   "doc": "Joins `value` into a single string. Elements are joined with `separator`, or with a single space if `separator` is omitted."
+  },
+  {
+   "name": "just_executable",
+   "min": 0,
+   "max": 0,
+   "signature": "just_executable()",
+   "doc": "Absolute path to the `just` executable."
+  },
+  {
+   "name": "just_pid",
+   "min": 0,
+   "max": 0,
+   "signature": "just_pid()",
+   "doc": "Process ID of the `just` executable."
+  },
+  {
+   "name": "just_version",
+   "min": 0,
+   "max": 0,
+   "signature": "just_version()",
+   "doc": "Version of the `just` executable."
+  },
+  {
+   "name": "justfile",
+   "min": 0,
+   "max": 0,
+   "signature": "justfile()",
+   "doc": "Retrieves the path of the current `justfile`."
+  },
+  {
+   "name": "justfile_directory",
+   "min": 0,
+   "max": 0,
+   "signature": "justfile_directory()",
+   "doc": "Retrieves the path of the parent directory of the current `justfile`."
+  },
+  {
+   "name": "kebabcase",
+   "min": 1,
+   "max": 1,
+   "signature": "kebabcase(s)",
+   "doc": "Convert `s` to `kebab-case`."
+  },
+  {
+   "name": "len",
+   "min": 1,
+   "max": 1,
+   "signature": "len(value)",
+   "doc": "Returns the number of elements in `value`."
+  },
+  {
+   "name": "lowercamelcase",
+   "min": 1,
+   "max": 1,
+   "signature": "lowercamelcase(s)",
+   "doc": "Convert `s` to `lowerCamelCase`."
+  },
+  {
+   "name": "lowercase",
+   "min": 1,
+   "max": 1,
+   "signature": "lowercase(s)",
+   "doc": "Convert `s` to lowercase."
+  },
+  {
+   "name": "module_directory",
+   "min": 0,
+   "max": 0,
+   "signature": "module_directory()",
+   "doc": "Returns the path of the parent directory of the current module file."
+  },
+  {
+   "name": "module_file",
+   "min": 0,
+   "max": 0,
+   "signature": "module_file()",
+   "doc": "Returns the path of the current module file."
+  },
+  {
+   "name": "module_path",
+   "min": 0,
+   "max": 0,
+   "signature": "module_path()",
+   "doc": "Returns the `::`-separated path to the current module."
+  },
+  {
+   "name": "num_cpus",
+   "min": 0,
+   "max": 0,
+   "signature": "num_cpus()",
+   "doc": "— Number of logical CPUs."
+  },
+  {
+   "name": "num_jobs",
+   "min": 0,
+   "max": 0,
+   "signature": "num_jobs()",
+   "doc": "— The value of `--jobs` or the empty list, `[]`, if it was not passed."
+  },
+  {
+   "name": "os",
+   "min": 0,
+   "max": 0,
+   "signature": "os()",
+   "doc": "— Operating system. Possible values are: `\"android\"`, `\"bitrig\"`, `\"dragonfly\"`, `\"emscripten\"`, `\"freebsd\"`, `\"haiku\"`, `\"ios\"`, `\"linux\"`, `\"macos\"`, `\"netbsd\"`, `\"openbsd\"`, `\"solaris\"`, and `\"windows\"`."
+  },
+  {
+   "name": "os_family",
+   "min": 0,
+   "max": 0,
+   "signature": "os_family()",
+   "doc": "— Operating system family; possible values are: `\"unix\"` and `\"windows\"`."
+  },
+  {
+   "name": "parent_directory",
+   "min": 1,
+   "max": 1,
+   "signature": "parent_directory(path)",
+   "doc": "Parent directory of `path`. `parent_directory(\"/foo/bar.txt\")` is `/foo`."
+  },
+  {
+   "name": "path_exists",
+   "min": 1,
+   "max": 1,
+   "signature": "path_exists(path)",
+   "doc": "Returns the string `true` if the path points at an existing entity and the string `false` otherwise. Traverses symbolic links, and returns the string `false` if the path is inaccessible or points to a broken symlink."
+  },
+  {
+   "name": "prepend",
+   "min": 2,
+   "max": 2,
+   "signature": "prepend(prefix, s)",
+   "doc": "Prepend `prefix` to whitespace-separated strings in `s`. `prepend('src/', 'foo bar baz')` → `'src/foo src/bar src/baz'`"
+  },
+  {
+   "name": "quote",
+   "min": 1,
+   "max": 1,
+   "signature": "quote(s)",
+   "doc": "Replace all single quotes with `'\\''` and prepend and append single quotes to `s`. This is sufficient to escape special characters for many shells, including most Bourne shell descendants."
+  },
+  {
+   "name": "read",
+   "min": 1,
+   "max": 1,
+   "signature": "read(path)",
+   "doc": "Returns the content of file at `path` as a string."
+  },
+  {
+   "name": "recipe_name",
+   "min": 0,
+   "max": 0,
+   "signature": "recipe_name()",
+   "doc": "Returns the name of the current recipe."
+  },
+  {
+   "name": "replace",
+   "min": 3,
+   "max": 3,
+   "signature": "replace(s, from, to)",
+   "doc": "Replace all occurrences of `from` in `s` with `to`."
+  },
+  {
+   "name": "replace_regex",
+   "min": 3,
+   "max": 3,
+   "signature": "replace_regex(s, regex, replacement)",
+   "doc": "Replace all occurrences of `regex` in `s` with `replacement`. Regular expressions are provided by the [Rust `regex` crate](https://docs.rs/regex/latest/regex/). See the [syntax documentation](https://docs.rs/regex/latest/regex/#syntax) for usage examples. Capture groups are supported. The `replacement` string uses [Replacement string syntax](https://docs.rs/regex/latest/regex/struct.Regex.html#replacement-string-syntax)."
+  },
+  {
+   "name": "require",
+   "min": 1,
+   "max": 1,
+   "signature": "require(name)",
+   "doc": "— Search directories in the `PATH` environment variable for the executable `name` and return its full path, or halt with an error if no executable with `name` exists."
+  },
+  {
+   "name": "runtime_directory",
+   "min": 0,
+   "max": 0,
+   "signature": "runtime_directory()",
+   "doc": "The user-specific runtime directory. Only defined on Linux."
+  },
+  {
+   "name": "semver_matches",
+   "min": 2,
+   "max": 2,
+   "signature": "semver_matches(version, requirement)",
+   "doc": "Check whether a [semantic `version`](https://semver.org), e.g., `\"0.1.0\"` matches a `requirement`, e.g., `\">=0.1.0\"`, returning the string `\"true\"` if so and the string `\"false\"` otherwise."
+  },
+  {
+   "name": "sha256",
+   "min": 1,
+   "max": 1,
+   "signature": "sha256(string)",
+   "doc": "Return the SHA-256 hash of `string` as hexadecimal string."
+  },
+  {
+   "name": "sha256_file",
+   "min": 1,
+   "max": 1,
+   "signature": "sha256_file(path)",
+   "doc": "Return SHA-256 hash of file at `path` as hexadecimal string."
+  },
+  {
+   "name": "shell",
+   "min": 1,
+   "max": null,
+   "signature": "shell(command, args...)",
+   "doc": "returns the standard output of shell script `command` with zero or more positional arguments `args`. The shell used to interpret `command` is the same shell that is used to evaluate recipe lines, and can be changed with `set shell := […]`."
+  },
+  {
+   "name": "shoutykebabcase",
+   "min": 1,
+   "max": 1,
+   "signature": "shoutykebabcase(s)",
+   "doc": "Convert `s` to `SHOUTY-KEBAB-CASE`."
+  },
+  {
+   "name": "shoutysnakecase",
+   "min": 1,
+   "max": 1,
+   "signature": "shoutysnakecase(s)",
+   "doc": "Convert `s` to `SHOUTY_SNAKE_CASE`."
+  },
+  {
+   "name": "show",
+   "min": 1,
+   "max": 1,
+   "signature": "show(value)",
+   "doc": "Converts `value` into a string containing its literal representation. Brackets are used for empty and multi-element lists, e.g., `\"[]\"` and `\"[\"foo\", \"bar\"]\"`, but not single-element lists, e.g., `\"foo\"`."
+  },
+  {
+   "name": "snakecase",
+   "min": 1,
+   "max": 1,
+   "signature": "snakecase(s)",
+   "doc": "Convert `s` to `snake_case`."
+  },
+  {
+   "name": "source_directory",
+   "min": 0,
+   "max": 0,
+   "signature": "source_directory()",
+   "doc": "Retrieves the path of the parent directory of the current source file."
+  },
+  {
+   "name": "source_file",
+   "min": 0,
+   "max": 0,
+   "signature": "source_file()",
+   "doc": "Retrieves the path of the current source file."
+  },
+  {
+   "name": "split",
+   "min": 1,
+   "max": 2,
+   "signature": "split(string, separator)",
+   "doc": "Splits `string` into a list on each occurrence of `separator`. If `separator` is omitted, `string` is split on whitespace, with leading and trailing whitespace trimmed."
+  },
+  {
+   "name": "style",
+   "min": 1,
+   "max": 2,
+   "signature": "style(styles, text)",
+   "doc": "Style `text` with `styles` as in the one-argument form. The style is reset automatically, so use of `NORMAL` to reset the terminal is not needed:"
+  },
+  {
+   "name": "titlecase",
+   "min": 1,
+   "max": 1,
+   "signature": "titlecase(s)",
+   "doc": "Convert `s` to `Title Case`."
+  },
+  {
+   "name": "trim",
+   "min": 1,
+   "max": 1,
+   "signature": "trim(s)",
+   "doc": "Remove leading and trailing whitespace from `s`."
+  },
+  {
+   "name": "trim_end",
+   "min": 1,
+   "max": 1,
+   "signature": "trim_end(s)",
+   "doc": "Remove trailing whitespace from `s`."
+  },
+  {
+   "name": "trim_end_match",
+   "min": 2,
+   "max": 2,
+   "signature": "trim_end_match(s, substring)",
+   "doc": "Remove suffix of `s` matching `substring`."
+  },
+  {
+   "name": "trim_end_matches",
+   "min": 2,
+   "max": 2,
+   "signature": "trim_end_matches(s, substring)",
+   "doc": "Repeatedly remove suffixes of `s` matching `substring`."
+  },
+  {
+   "name": "trim_start",
+   "min": 1,
+   "max": 1,
+   "signature": "trim_start(s)",
+   "doc": "Remove leading whitespace from `s`."
+  },
+  {
+   "name": "trim_start_match",
+   "min": 2,
+   "max": 2,
+   "signature": "trim_start_match(s, substring)",
+   "doc": "Remove prefix of `s` matching `substring`."
+  },
+  {
+   "name": "trim_start_matches",
+   "min": 2,
+   "max": 2,
+   "signature": "trim_start_matches(s, substring)",
+   "doc": "Repeatedly remove prefixes of `s` matching `substring`."
+  },
+  {
+   "name": "uppercamelcase",
+   "min": 1,
+   "max": 1,
+   "signature": "uppercamelcase(s)",
+   "doc": "Convert `s` to `UpperCamelCase`."
+  },
+  {
+   "name": "uppercase",
+   "min": 1,
+   "max": 1,
+   "signature": "uppercase(s)",
+   "doc": "Convert `s` to uppercase."
+  },
+  {
+   "name": "uuid",
+   "min": 0,
+   "max": 0,
+   "signature": "uuid()",
+   "doc": "Generate a random version 4 UUID."
+  },
+  {
+   "name": "which",
+   "min": 1,
+   "max": 1,
+   "signature": "which(name)",
+   "doc": "— Search directories in the `PATH` environment variable for the executable `name` and return its full path, or the empty list if not found. Requires `set lists`."
+  },
+  {
+   "name": "without_extension",
+   "min": 1,
+   "max": 1,
+   "signature": "without_extension(path)",
+   "doc": "`path` without extension. `without_extension(\"/foo/bar.txt\")` is `/foo/bar`."
+  }
+ ],
+ "settings": [
+  {
+   "name": "allow-duplicate-recipes",
+   "kind": "bool",
+   "type": "boolean",
+   "default": "`false`",
+   "doc": "Allow recipes appearing later in a `justfile` to override earlier recipes with the same name."
+  },
+  {
+   "name": "allow-duplicate-variables",
+   "kind": "bool",
+   "type": "boolean",
+   "default": "`false`",
+   "doc": "Allow variables appearing later in a `justfile` to override earlier variables with the same name."
+  },
+  {
+   "name": "default-list",
+   "kind": "bool",
+   "type": "boolean",
+   "default": "`false`",
+   "doc": "List recipes instead of running the default recipe."
+  },
+  {
+   "name": "default-script",
+   "kind": "bool",
+   "type": "boolean",
+   "default": "`false`",
+   "doc": "Default recipes to script instead of shell."
+  },
+  {
+   "name": "dotenv-command",
+   "kind": "value",
+   "type": "string",
+   "default": "-",
+   "doc": "Run a command and load its output as an environment file."
+  },
+  {
+   "name": "dotenv-filename",
+   "kind": "value",
+   "type": "string",
+   "default": "-",
+   "doc": "Load a `.env` file with a custom name, if present."
+  },
+  {
+   "name": "dotenv-load",
+   "kind": "bool",
+   "type": "boolean",
+   "default": "`false`",
+   "doc": "Load a `.env` file, if present."
+  },
+  {
+   "name": "dotenv-override",
+   "kind": "bool",
+   "type": "boolean",
+   "default": "`false`",
+   "doc": "Override existing environment variables with values from the `.env` file."
+  },
+  {
+   "name": "dotenv-path",
+   "kind": "value",
+   "type": "string",
+   "default": "-",
+   "doc": "Load a `.env` file from a custom path and error if not present. Overrides `dotenv-filename`."
+  },
+  {
+   "name": "dotenv-required",
+   "kind": "bool",
+   "type": "boolean",
+   "default": "`false`",
+   "doc": "Error if a `.env` file isn't found."
+  },
+  {
+   "name": "dry-run",
+   "kind": "value",
+   "type": "string",
+   "default": "`\"all\"`",
+   "doc": "What to skip when invoked with `--dry-run`. `\"all\"` skips recipe bodies, backticks, `shell()`, and `dotenv-command`. `\"recipes\"` only skips recipe bodies."
+  },
+  {
+   "name": "export",
+   "kind": "bool",
+   "type": "boolean",
+   "default": "`false`",
+   "doc": "Export all variables as environment variables."
+  },
+  {
+   "name": "fallback",
+   "kind": "bool",
+   "type": "boolean",
+   "default": "`false`",
+   "doc": "Search for `justfile` in parent directory if the first recipe on the command line is not found."
+  },
+  {
+   "name": "guards",
+   "kind": "bool",
+   "type": "boolean",
+   "default": "`false`",
+   "doc": "Enable the `?` guard sigil on recipe lines. See sigils."
+  },
+  {
+   "name": "ignore-comments",
+   "kind": "bool",
+   "type": "boolean",
+   "default": "`false`",
+   "doc": "Ignore shell recipe lines beginning with `#`. Does not apply to script recipes."
+  },
+  {
+   "name": "indentation",
+   "kind": "value",
+   "type": "string",
+   "default": "-",
+   "doc": "Set recipe body indentation used when formatting with `--fmt` or `--dump`."
+  },
+  {
+   "name": "lazy",
+   "kind": "bool",
+   "type": "boolean",
+   "default": "`false`",
+   "doc": "Don't evaluate unused variables."
+  },
+  {
+   "name": "lists",
+   "kind": "bool",
+   "type": "boolean",
+   "default": "`false`",
+   "doc": "Values may be lists of strings instead of strings. Currently unstable."
+  },
+  {
+   "name": "minimum-version",
+   "kind": "value",
+   "type": "string",
+   "default": "-",
+   "doc": "Error if `just` is older than `minimum-version`. Accepts a string of the form `MAJOR.MINOR.PATCH`, e.g., `\"1.55.0\"`."
+  },
+  {
+   "name": "no-cd",
+   "kind": "bool",
+   "type": "boolean",
+   "default": "`false`",
+   "doc": "Don't change directory when executing recipes by recipe attribute."
+  },
+  {
+   "name": "no-exit-message",
+   "kind": "bool",
+   "type": "boolean",
+   "default": "`false`",
+   "doc": "Don't print exit messages if recipes fail."
+  },
+  {
+   "name": "positional-arguments",
+   "kind": "bool",
+   "type": "boolean",
+   "default": "`false`",
+   "doc": "Pass positional arguments."
+  },
+  {
+   "name": "quiet",
+   "kind": "bool",
+   "type": "boolean",
+   "default": "`false`",
+   "doc": "Disable echoing recipe lines before executing."
+  },
+  {
+   "name": "script-interpreter",
+   "kind": "list",
+   "type": "`[COMMAND, ARGS…]`",
+   "default": "`['sh', '-eu']`",
+   "doc": "Set command used to invoke recipes with empty `[script]` attribute."
+  },
+  {
+   "name": "shell",
+   "kind": "list",
+   "type": "`[COMMAND, ARGS…]`",
+   "default": "-",
+   "doc": "Set command used to invoke recipes and evaluate backticks."
+  },
+  {
+   "name": "tempdir",
+   "kind": "value",
+   "type": "string",
+   "default": "-",
+   "doc": "Create temporary directories in `tempdir` instead of the system default temporary directory."
+  },
+  {
+   "name": "unstable",
+   "kind": "bool",
+   "type": "boolean",
+   "default": "`false`",
+   "doc": "Enable unstable features."
+  },
+  {
+   "name": "windows-powershell",
+   "kind": "bool",
+   "type": "boolean",
+   "default": "`false`",
+   "doc": "Use PowerShell on Windows as default shell. (Deprecated. Use the `[windows]` attribute on `set shell`.)"
+  },
+  {
+   "name": "windows-shell",
+   "kind": "list",
+   "type": "`[COMMAND, ARGS…]`",
+   "default": "-",
+   "doc": "Set the command used to invoke recipes and evaluate backticks. (Deprecated. Use the `[windows]` attribute on `set shell`.)"
+  },
+  {
+   "name": "working-directory",
+   "kind": "value",
+   "type": "string",
+   "default": "-",
+   "doc": "Set the working directory for recipes and backticks, relative to the default working directory."
+  }
+ ],
+ "attributes": [
+  {
+   "name": "android",
+   "min": 0,
+   "max": 0,
+   "forms": [
+    {
+     "syntax": "[android]",
+     "appliesTo": "any<sup>1.56.0</sup>",
+     "doc": "Enable item on Android."
+    }
+   ]
+  },
+  {
+   "name": "arg",
+   "min": 1,
+   "max": 1,
+   "forms": [
+    {
+     "syntax": "[arg(ARG, help=\"HELP\")]",
+     "appliesTo": "recipe",
+     "doc": "Print help string `HELP` for `ARG` in usage messages. May be a const expression."
+    },
+    {
+     "syntax": "[arg(ARG, long=\"LONG\")]",
+     "appliesTo": "recipe",
+     "doc": "Require values of argument `ARG` to be passed as `--LONG` option. If the parameter is variadic, the option is repeatable."
+    },
+    {
+     "syntax": "[arg(ARG, max=\"MAX\")]",
+     "appliesTo": "recipe",
+     "doc": "Allow at most `MAX` values to be passed to argument `ARG`. Requires `multiple` or a variadic parameter."
+    },
+    {
+     "syntax": "[arg(ARG, min=\"MIN\")]",
+     "appliesTo": "recipe",
+     "doc": "Require at least `MIN` values to be passed to argument `ARG`. Requires `multiple` or a variadic parameter."
+    },
+    {
+     "syntax": "[arg(ARG, pattern=\"PATTERN\")]",
+     "appliesTo": "recipe",
+     "doc": "Require values of argument `ARG` to match regular expression `PATTERN`. May be a const expression."
+    },
+    {
+     "syntax": "[arg(ARG, short=\"S\")]",
+     "appliesTo": "recipe",
+     "doc": "Require values of argument `ARG` to be passed as short `-S` option. If the parameter is variadic, the option is repeatable."
+    },
+    {
+     "syntax": "[arg(ARG, value=VALUE)]",
+     "appliesTo": "recipe",
+     "doc": "Makes option `ARG` a flag which does not take a value."
+    }
+   ]
+  },
+  {
+   "name": "cache",
+   "min": 0,
+   "max": 0,
+   "forms": [
+    {
+     "syntax": "[cache]",
+     "appliesTo": "recipe",
+     "doc": "Skip recipe invocations when a matching entry exists in the cache. See cached recipes for details. Currently unstable."
+    }
+   ]
+  },
+  {
+   "name": "confirm",
+   "min": 0,
+   "max": 1,
+   "forms": [
+    {
+     "syntax": "[confirm(PROMPT)]",
+     "appliesTo": "recipe",
+     "doc": "Require confirmation prior to executing recipe with a custom prompt."
+    },
+    {
+     "syntax": "[confirm]",
+     "appliesTo": "recipe",
+     "doc": "Require confirmation prior to executing recipe."
+    }
+   ]
+  },
+  {
+   "name": "continue",
+   "min": 0,
+   "max": null,
+   "forms": [
+    {
+     "syntax": "[continue(SIGNALS)]",
+     "appliesTo": "recipe",
+     "doc": "Continue execution normally if a command is interrupted by any of `SIGNALS` and exits successfully. Defaults to `SIGINT`."
+    }
+   ]
+  },
+  {
+   "name": "default",
+   "min": 0,
+   "max": 0,
+   "forms": [
+    {
+     "syntax": "[default]",
+     "appliesTo": "recipe",
+     "doc": "Use recipe as module's default recipe."
+    }
+   ]
+  },
+  {
+   "name": "doc",
+   "min": 0,
+   "max": 1,
+   "forms": [
+    {
+     "syntax": "[doc(DOC)]",
+     "appliesTo": "module, recipe",
+     "doc": "Set recipe or module's documentation comment to `DOC`. May be a const expression."
+    }
+   ]
+  },
+  {
+   "name": "dragonfly",
+   "min": 0,
+   "max": 0,
+   "forms": [
+    {
+     "syntax": "[dragonfly]",
+     "appliesTo": "any<sup>1.56.0</sup>",
+     "doc": "Enable item on DragonFly BSD."
+    }
+   ]
+  },
+  {
+   "name": "env",
+   "min": 2,
+   "max": 2,
+   "forms": [
+    {
+     "syntax": "[env(NAME, VALUE)]",
+     "appliesTo": "recipe",
+     "doc": "Set environment variable `NAME` to `VALUE` for recipe. `NAME` and `VALUE` may be expressions."
+    }
+   ]
+  },
+  {
+   "name": "exit-message",
+   "min": 0,
+   "max": 0,
+   "forms": [
+    {
+     "syntax": "[exit-message]",
+     "appliesTo": "recipe",
+     "doc": "Print error message if recipe fails regardless of `set no-exit-message`."
+    }
+   ]
+  },
+  {
+   "name": "extension",
+   "min": 1,
+   "max": 1,
+   "forms": [
+    {
+     "syntax": "[extension(EXT)]",
+     "appliesTo": "recipe",
+     "doc": "Set shebang recipe script's file extension to `EXT`. `EXT` should include a period if one is desired."
+    }
+   ]
+  },
+  {
+   "name": "freebsd",
+   "min": 0,
+   "max": 0,
+   "forms": [
+    {
+     "syntax": "[freebsd]",
+     "appliesTo": "any<sup>1.56.0</sup>",
+     "doc": "Enable item on FreeBSD."
+    }
+   ]
+  },
+  {
+   "name": "group",
+   "min": 1,
+   "max": 1,
+   "forms": [
+    {
+     "syntax": "[group(NAME)]",
+     "appliesTo": "module, recipe",
+     "doc": "Put recipe or module in group `NAME`."
+    }
+   ]
+  },
+  {
+   "name": "linux",
+   "min": 0,
+   "max": 0,
+   "forms": [
+    {
+     "syntax": "[linux]",
+     "appliesTo": "any<sup>1.56.0</sup>",
+     "doc": "Enable item on Linux."
+    }
+   ]
+  },
+  {
+   "name": "macos",
+   "min": 0,
+   "max": 0,
+   "forms": [
+    {
+     "syntax": "[macos]",
+     "appliesTo": "any<sup>1.56.0</sup>",
+     "doc": "Enable item on macOS."
+    }
+   ]
+  },
+  {
+   "name": "metadata",
+   "min": 1,
+   "max": null,
+   "forms": [
+    {
+     "syntax": "[metadata(METADATA)]",
+     "appliesTo": "recipe",
+     "doc": "Attach `METADATA` to recipe."
+    }
+   ]
+  },
+  {
+   "name": "netbsd",
+   "min": 0,
+   "max": 0,
+   "forms": [
+    {
+     "syntax": "[netbsd]",
+     "appliesTo": "any<sup>1.56.0</sup>",
+     "doc": "Enable item on NetBSD."
+    }
+   ]
+  },
+  {
+   "name": "no-cd",
+   "min": 0,
+   "max": 0,
+   "forms": [
+    {
+     "syntax": "[no-cd]",
+     "appliesTo": "recipe",
+     "doc": "Don't change directory before executing recipe."
+    }
+   ]
+  },
+  {
+   "name": "no-exit-message",
+   "min": 0,
+   "max": 0,
+   "forms": [
+    {
+     "syntax": "[no-exit-message]",
+     "appliesTo": "recipe",
+     "doc": "Don't print an error message if recipe fails."
+    }
+   ]
+  },
+  {
+   "name": "no-quiet",
+   "min": 0,
+   "max": 0,
+   "forms": [
+    {
+     "syntax": "[no-quiet]",
+     "appliesTo": "recipe",
+     "doc": "Override globally quiet recipes and always echo out the recipe."
+    }
+   ]
+  },
+  {
+   "name": "openbsd",
+   "min": 0,
+   "max": 0,
+   "forms": [
+    {
+     "syntax": "[openbsd]",
+     "appliesTo": "any<sup>1.56.0</sup>",
+     "doc": "Enable item on OpenBSD."
+    }
+   ]
+  },
+  {
+   "name": "parallel",
+   "min": 0,
+   "max": 0,
+   "forms": [
+    {
+     "syntax": "[parallel]",
+     "appliesTo": "recipe",
+     "doc": "Run this recipe's dependencies in parallel."
+    }
+   ]
+  },
+  {
+   "name": "positional-arguments",
+   "min": 0,
+   "max": 0,
+   "forms": [
+    {
+     "syntax": "[positional-arguments]",
+     "appliesTo": "recipe",
+     "doc": "Turn on positional arguments for this recipe."
+    }
+   ]
+  },
+  {
+   "name": "private",
+   "min": 0,
+   "max": 0,
+   "forms": [
+    {
+     "syntax": "[private]",
+     "appliesTo": "alias, recipe",
+     "doc": "Make recipe, alias, or variable private. See Private Recipes."
+    }
+   ]
+  },
+  {
+   "name": "script",
+   "min": 0,
+   "max": null,
+   "forms": [
+    {
+     "syntax": "[script(COMMAND)]",
+     "appliesTo": "recipe",
+     "doc": "Execute recipe as a script interpreted by `COMMAND`. See script recipes for more details."
+    },
+    {
+     "syntax": "[script]",
+     "appliesTo": "recipe",
+     "doc": "Execute recipe as script. See script recipes for more details."
+    }
+   ]
+  },
+  {
+   "name": "shell",
+   "min": 0,
+   "max": 0,
+   "forms": [
+    {
+     "syntax": "[shell]",
+     "appliesTo": "recipe",
+     "doc": "Execute recipe as a shell recipe, overriding `set default-script`."
+    }
+   ]
+  },
+  {
+   "name": "timestamp",
+   "min": 0,
+   "max": 1,
+   "forms": [
+    {
+     "syntax": "[timestamp(FORMAT)]",
+     "appliesTo": "recipe",
+     "doc": "Print command timestamps with format `FORMAT`. `FORMAT` may be an expression."
+    },
+    {
+     "syntax": "[timestamp]",
+     "appliesTo": "recipe",
+     "doc": "Print command timestamps."
+    }
+   ]
+  },
+  {
+   "name": "unix",
+   "min": 0,
+   "max": 0,
+   "forms": [
+    {
+     "syntax": "[unix]",
+     "appliesTo": "any<sup>1.56.0</sup>",
+     "doc": "Enable item on unixes. (Includes macOS)."
+    }
+   ]
+  },
+  {
+   "name": "windows",
+   "min": 0,
+   "max": 0,
+   "forms": [
+    {
+     "syntax": "[windows]",
+     "appliesTo": "any<sup>1.56.0</sup>",
+     "doc": "Enable item on Windows."
+    }
+   ]
+  },
+  {
+   "name": "working-directory",
+   "min": 1,
+   "max": 1,
+   "forms": [
+    {
+     "syntax": "[working-directory(PATH)]",
+     "appliesTo": "recipe",
+     "doc": "Set recipe working directory. `PATH` may be an expression whose value is relative or absolute. If relative, it is interpreted relative to the default working directory."
+    }
+   ]
+  }
+ ],
+ "constants": [
+  {
+   "name": "HEX",
+   "doc": "Hexadecimal digits: `\"0123456789abcdef\"`.",
+   "since": "1.27.0"
+  },
+  {
+   "name": "HEXLOWER",
+   "doc": "Hexadecimal digits: `\"0123456789abcdef\"`.",
+   "since": "1.27.0"
+  },
+  {
+   "name": "HEXUPPER",
+   "doc": "Hexadecimal digits: `\"0123456789ABCDEF\"`.",
+   "since": "1.27.0"
+  },
+  {
+   "name": "PATH_SEP",
+   "doc": "Path separator: `\"/\"` on Unix, `\"\\\\\"` on Windows.",
+   "since": "1.41.0"
+  },
+  {
+   "name": "PATH_VAR_SEP",
+   "doc": "Separator for `PATH`-like variables: `\":\"` on Unix, `\";\"` on Windows.",
+   "since": "1.41.0"
+  },
+  {
+   "name": "CLEAR",
+   "doc": "ANSI escape sequence that clears the screen.",
+   "since": "1.37.0"
+  },
+  {
+   "name": "NORMAL",
+   "doc": "ANSI escape sequence that resets all styles.",
+   "since": "1.37.0"
+  },
+  {
+   "name": "BOLD",
+   "doc": "ANSI escape sequence for bold text.",
+   "since": "1.37.0"
+  },
+  {
+   "name": "ITALIC",
+   "doc": "ANSI escape sequence for italic text.",
+   "since": "1.37.0"
+  },
+  {
+   "name": "UNDERLINE",
+   "doc": "ANSI escape sequence for underline text.",
+   "since": "1.37.0"
+  },
+  {
+   "name": "INVERT",
+   "doc": "ANSI escape sequence for invert text.",
+   "since": "1.37.0"
+  },
+  {
+   "name": "HIDE",
+   "doc": "ANSI escape sequence for hide text.",
+   "since": "1.37.0"
+  },
+  {
+   "name": "STRIKETHROUGH",
+   "doc": "ANSI escape sequence for strikethrough text.",
+   "since": "1.37.0"
+  },
+  {
+   "name": "BLACK",
+   "doc": "ANSI escape sequence for black text.",
+   "since": "1.37.0"
+  },
+  {
+   "name": "RED",
+   "doc": "ANSI escape sequence for red text.",
+   "since": "1.37.0"
+  },
+  {
+   "name": "GREEN",
+   "doc": "ANSI escape sequence for green text.",
+   "since": "1.37.0"
+  },
+  {
+   "name": "YELLOW",
+   "doc": "ANSI escape sequence for yellow text.",
+   "since": "1.37.0"
+  },
+  {
+   "name": "BLUE",
+   "doc": "ANSI escape sequence for blue text.",
+   "since": "1.37.0"
+  },
+  {
+   "name": "MAGENTA",
+   "doc": "ANSI escape sequence for magenta text.",
+   "since": "1.37.0"
+  },
+  {
+   "name": "CYAN",
+   "doc": "ANSI escape sequence for cyan text.",
+   "since": "1.37.0"
+  },
+  {
+   "name": "WHITE",
+   "doc": "ANSI escape sequence for white text.",
+   "since": "1.37.0"
+  },
+  {
+   "name": "BG_BLACK",
+   "doc": "ANSI escape sequence for a black background.",
+   "since": "1.37.0"
+  },
+  {
+   "name": "BG_RED",
+   "doc": "ANSI escape sequence for a red background.",
+   "since": "1.37.0"
+  },
+  {
+   "name": "BG_GREEN",
+   "doc": "ANSI escape sequence for a green background.",
+   "since": "1.37.0"
+  },
+  {
+   "name": "BG_YELLOW",
+   "doc": "ANSI escape sequence for a yellow background.",
+   "since": "1.37.0"
+  },
+  {
+   "name": "BG_BLUE",
+   "doc": "ANSI escape sequence for a blue background.",
+   "since": "1.37.0"
+  },
+  {
+   "name": "BG_MAGENTA",
+   "doc": "ANSI escape sequence for a magenta background.",
+   "since": "1.37.0"
+  },
+  {
+   "name": "BG_CYAN",
+   "doc": "ANSI escape sequence for a cyan background.",
+   "since": "1.37.0"
+  },
+  {
+   "name": "BG_WHITE",
+   "doc": "ANSI escape sequence for a white background.",
+   "since": "1.37.0"
+  }
+ ]
+}

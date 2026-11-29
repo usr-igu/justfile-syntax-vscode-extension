@@ -1,0 +1,150 @@
+{
+  "name": "justfile-syntax",
+  "displayName": "Justfile syntax support",
+  "description": "Fast, accurate Justfile language support: highlighting, diagnostics, outline, navigation, completion.",
+  "version": "0.1.0",
+  "publisher": "local",
+  "license": "UNLICENSED",
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Linters"
+  ],
+  "keywords": [
+    "just",
+    "justfile",
+    "casey",
+    "make",
+    "task runner"
+  ],
+  "main": "./extension.js",
+  "browser": "./extension.js",
+  "activationEvents": [],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": true
+    },
+    "virtualWorkspaces": true
+  },
+  "contributes": {
+    "languages": [
+      {
+        "id": "just",
+        "aliases": [
+          "Just",
+          "justfile"
+        ],
+        "filenames": [
+          "justfile",
+          "Justfile",
+          ".justfile",
+          "JUSTFILE",
+          "JustFile"
+        ],
+        "extensions": [
+          ".just"
+        ],
+        "filenamePatterns": [
+          "**/justfile",
+          "**/*.justfile"
+        ],
+        "firstLine": "^#!.*\\bjust\\b",
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "just",
+        "scopeName": "source.just",
+        "path": "./syntaxes/just.tmLanguage.json",
+        "embeddedLanguages": {
+          "meta.embedded.block.shellscript.just": "shellscript",
+          "meta.interpolation.just": "just"
+        }
+      }
+    ],
+    "semanticTokenScopes": [
+      {
+        "language": "just",
+        "scopes": {
+          "decorator": [
+            "entity.name.function.decorator.just",
+            "storage.type.annotation.just"
+          ],
+          "property": [
+            "support.type.property-name.just"
+          ],
+          "namespace": [
+            "entity.name.namespace.just"
+          ],
+          "function.declaration": [
+            "entity.name.function.recipe.just"
+          ],
+          "function.defaultLibrary": [
+            "support.function.builtin.just"
+          ],
+          "variable.defaultLibrary": [
+            "support.constant.just"
+          ],
+          "parameter": [
+            "variable.parameter.just"
+          ]
+        }
+      }
+    ],
+    "configurationDefaults": {
+      "[just]": {
+        "editor.insertSpaces": true,
+        "editor.tabSize": 4,
+        "editor.semanticHighlighting.enabled": true
+      }
+    },
+    "configuration": {
+      "title": "Just",
+      "properties": {
+        "just.diagnostics.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Report syntax errors and other problems `just` would reject."
+        },
+        "just.diagnostics.undefinedNames": {
+          "type": "string",
+          "enum": [
+            "off",
+            "auto",
+            "always"
+          ],
+          "default": "auto",
+          "enumDescriptions": [
+            "Never report undefined variables or recipes.",
+            "Report them only in files that cannot see definitions from elsewhere: named like a justfile and without `import` statements.",
+            "Always report them (imports and modules are not followed)."
+          ],
+          "description": "Warn about variables and dependencies that are not defined in the file."
+        },
+        "just.trace": {
+          "type": "boolean",
+          "default": false,
+          "description": "Log analysis timings to the 'Just' output channel."
+        }
+      }
+    },
+    "commands": [
+      {
+        "command": "just.showRecipes",
+        "title": "Go to Recipe…",
+        "category": "Just"
+      }
+    ],
+    "menus": {
+      "commandPalette": [
+        {
+          "command": "just.showRecipes",
+          "when": "editorLangId == just"
+        }
+      ]
+    }
+  }
+}
